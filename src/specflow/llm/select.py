@@ -90,9 +90,9 @@ def build(choice: BackendChoice, http_client: Any = None) -> Backend:
 
 
 def fallback_chain(choice: BackendChoice, backend: Backend) -> tuple[str, ...]:
-    """Fallbacks from .env, then the adapter's built-in default model."""
+    """Fallbacks from .env, then the adapter's built-in default and fallback models."""
     chain = [m for m in choice.fallbacks if m != backend.model]
-    default = getattr(backend, "default_model", None)
-    if default and default != backend.model and default not in chain:
-        chain.append(default)
+    for model in (getattr(backend, "default_model", None), *getattr(backend, "builtin_fallbacks", ())):
+        if model and model != backend.model and model not in chain:
+            chain.append(model)
     return tuple(chain)

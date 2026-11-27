@@ -31,7 +31,7 @@ from specflow.llm.port import (
 )
 from specflow.llm.redact import redact
 
-DEFAULT_MODEL = "gpt-6.1-terra"  # unconfirmed as an API id; see ARCHITECTURE §16
+DEFAULT_MODEL = "gpt-6.1-terra"
 RATE_HEADERS = (
     "x-ratelimit-limit-requests",
     "x-ratelimit-remaining-requests",

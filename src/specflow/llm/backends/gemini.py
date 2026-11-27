@@ -30,7 +30,8 @@ from specflow.llm.port import (
 )
 from specflow.llm.redact import redact
 
-DEFAULT_MODEL = "gemini-3.8-flash"  # unconfirmed: no Gemini key was available to check it
+DEFAULT_MODEL = "gemini-4-hydrogen"
+BUILTIN_FALLBACKS = ("gemini-3.8-flash",)  # tried when the default is not available to the account
 
 REFUSAL_REASONS = {"SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "MODEL_ARMOR"}
 TRANSPORT_ERRORS: tuple[type[BaseException], ...] = (httpx2.TimeoutException, httpx2.TransportError)
@@ -45,6 +46,7 @@ except ImportError:
 class GeminiBackend:
     name = "gemini"
     default_model = DEFAULT_MODEL
+    builtin_fallbacks = BUILTIN_FALLBACKS
 
     def __init__(self, api_key: str, model: str | None = None, http_client: Any = None):
         self.model = model or DEFAULT_MODEL
