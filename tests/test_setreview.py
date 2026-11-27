@@ -320,7 +320,9 @@ def test_unverified_critical_keeps_the_verdict_insufficient():
     f, = applied([review_finding(sev=Severity.critical, impact=impact(blocks_test_design=True))],
                  verdict("F-001", "inconclusive"))
     assert f.severity == Severity.critical
-    assert decide([f], Coverage(requirements=4, set_review_done=True)).decision == VerdictDecision.insufficient
+    v = decide([f], Coverage(requirements=4, set_review_done=True))
+    assert v.decision == VerdictDecision.insufficient
+    assert "не подтвердила и не опровергла" in v.reasons[0] and "ещё не проверены" not in v.reasons[0]
 
 
 def test_unavailable_verifier_leaves_findings_unverified_and_the_verdict_never_ready():

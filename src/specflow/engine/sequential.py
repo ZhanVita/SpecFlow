@@ -38,8 +38,8 @@ from specflow.models import (
     VerifyResult,
 )
 from specflow.criteria import criteria
-from specflow.stages.review import run_review
-from specflow.stages.setreview import run_setreview
+from specflow.stages.review import plan_batches, run_review
+from specflow.stages.setreview import SECONDS_PER_CALL as SET_SECONDS_PER_CALL, groups as set_groups, run_setreview
 from specflow.stages.verify import run_verify
 from specflow.stages.slice import markers, run_slice
 from specflow.stages.verdict import Coverage, decide, unchecked
@@ -159,7 +159,14 @@ async def _review(doc: SourceDocument, ctx: RunContext) -> RunState:
     state.slice = await run_slice(doc, ctx.scheduler)
     state.degraded += state.slice.degraded
     # Review and set review read the same inventory and do not depend on each
-    # other; a fatal error is raised only after both have settled.
+    # other; a fatal error is raised only after both have settled. They share
+    # the run's deadline and the scheduler's slots, so time for both is
+    # reserved before either starts.
+    reqs = state.slice.requirements
+    if reqs:
+        batches, set_calls = len(plan_batches(reqs)), len(set_groups(reqs))
+        ctx.scheduler.ensure_time(batches + set_calls, stage="review+setreview",
+                                  seconds_per_call=max(150.0, SET_SECONDS_PER_CALL * set_calls / (batches + set_calls)))
     review, setreview = await asyncio.gather(
         run_review(doc, state.slice.requirements, ctx.scheduler),
         run_setreview(doc, state.slice, ctx.scheduler),
@@ -190,7 +197,7 @@ async def _review(doc: SourceDocument, ctx: RunContext) -> RunState:
                           if d.status == DispositionStatus.uncertain and not d.reflagged],
         degraded_stages=state.degraded,
         unverifiable_findings=[f.id for f in state.findings
-                               if f.verification is not None and f.verification.outcome == VerifyOutcome.failed],
+                               if f.verification is not None and f.verification.outcome in (VerifyOutcome.failed, VerifyOutcome.missing)],
     )
     state.verdict = decide(state.findings, coverage)
     return state

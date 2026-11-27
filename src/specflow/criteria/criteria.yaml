@@ -104,7 +104,6 @@ set:
     checklist:
       - "Does a statement promise, require or refer to something (a rule, a list, a value, a document, a later section, a format, a role) that the document never gives?"
       - "Is a term, quantity or code used in rules but never defined, or defined in one place and needed in a form the document never states?"
-      - "When two quantities are compared, computed together or passed between parts of the system, does the document state how one is turned into the other?"
       - "Are sections or fields present only as headings, templates or placeholders where content is needed to build or test?"
   - id: set_consistent
     name: Непротиворечивость
@@ -113,7 +112,7 @@ set:
     scope: conflicts
     meaning: "No two statements give incompatible outcomes for the same entity under the same conditions; terms, units and measurement systems are used homogeneously."
     checklist:
-      - "Is one behaviour, outcome or response described in several places (a rule, a list, a table, an example, a diagram description), and do those descriptions give different results for the same input or situation?"
+      - "Is one behaviour described in several places, and do those descriptions give different results for the same input or situation?"
       - "Do two statements set different limits, counts, orders, formats or time rules for the same thing under the same conditions?"
       - "Does an example or acceptance criterion contradict the rule it illustrates?"
       - "Is the same quantity expressed in different units or measurement systems in places that must agree?"

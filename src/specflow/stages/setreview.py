@@ -69,6 +69,7 @@ STAGE = "setreview"
 MAX_OUTPUT_TOKENS = 32000
 SET_CONTEXT_CHARS = 100000  # beyond this, supporting passages without markers are left out
 TRACE_GROUP = 80  # trace rows asked for in one call
+SECONDS_PER_CALL = 300.0  # one set-review call answers for the whole inventory; measured about 150 s
 
 SCOPE_RU = {
     "conflicts": "противоречия между требованиями",
@@ -551,7 +552,7 @@ async def run_setreview(doc: SourceDocument, sl: SliceResult, scheduler: Schedul
     system = load("setreview")["system"]
     planned = groups(requirements)
     scheduler.ensure_capacity(len(planned), stage=STAGE)
-    scheduler.ensure_time(len(planned), stage=STAGE)
+    scheduler.ensure_time(len(planned), stage=STAGE, seconds_per_call=SECONDS_PER_CALL)
     settled = await asyncio.gather(
         *(_call(doc, sl, scheduler, system, g, n, trace_only=n > 1) for n, g in enumerate(planned, 1)),
         return_exceptions=True,

@@ -25,7 +25,7 @@ class Coverage:
     undecided_blocks: list[str] = field(default_factory=list)  # slice gave no decision (failed window)
     degraded_stages: list[str] = field(default_factory=list)
     high_priority_open_questions: int = 0
-    unverifiable_findings: list[str] = field(default_factory=list)  # selected, but the verifier did not answer
+    unverifiable_findings: list[str] = field(default_factory=list)  # selected, but no verdict came back
 
 
 def is_confirmed_critical(f: Finding) -> bool:
@@ -54,9 +54,17 @@ def decide(findings: list[Finding], coverage: Coverage) -> Verdict:
     if coverage.unreadable_pages:
         gaps.append(f"Нечитаемые страницы: {', '.join(map(str, coverage.unreadable_pages))}.")
     unverified = [f for f in open_findings if is_unverified_critical(f)]
-    if unverified:
-        shown = ", ".join(f.id for f in unverified[:8]) + ("…" if len(unverified) > 8 else "")
-        gaps.append(f"Критичные дефекты ещё не проверены поиском контрпримера: {len(unverified)} ({shown}).")
+    pending = [f for f in unverified if f.status == FindingStatus.grounded]
+    unsettled = [f for f in unverified if f.status == FindingStatus.unverified]
+
+    def ids(items: list[Finding]) -> str:
+        return ", ".join(f.id for f in items[:8]) + ("…" if len(items) > 8 else "")
+
+    if pending:
+        gaps.append(f"Критичные дефекты ещё не проверены поиском контрпримера: {len(pending)} ({ids(pending)}).")
+    if unsettled:
+        gaps.append(f"Проверка контрпримером не подтвердила и не опровергла критичные дефекты: {len(unsettled)} "
+                    f"({ids(unsettled)}); по ним нужен ответ владельца требований.")
     notes = ["Этапы выполнены не полностью: " + "; ".join(coverage.degraded_stages) + "."] if coverage.degraded_stages else []
     if coverage.unverifiable_findings:
         shown = ", ".join(coverage.unverifiable_findings[:8]) + ("…" if len(coverage.unverifiable_findings) > 8 else "")
