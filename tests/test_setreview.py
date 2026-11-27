@@ -522,3 +522,40 @@ def test_summary_groups_critical_defects_under_the_task_classes(tmp_path):
     summary = text.split("## 5.")[1].split("## 6.")[0]
     assert "*Противоречивые формулировки* — 1 находка в 1 месте:" in summary
     assert "Непроверяемые формулировки" not in summary
+
+
+def test_main_call_cannot_mark_the_trace_unchecked():
+    main = ok(set_answer(trace=[], unchecked=[{"scope": "trace", "reason": "трассировка собирается отдельно"}]))
+    backend = FakeBackend({"setreview": set_calls([main])})
+    result = asyncio.run(sr.run_setreview(DOCUMENT, SLICE, scheduler(backend)))
+    assert result.done and result.scopes_unchecked == []
+
+
+def test_visual_html_report_is_written_beside_the_markdown_and_is_deterministic(tmp_path):
+    from specflow.engine.sequential import html_path
+
+    outcome, text, _ = run_with(tmp_path, [ok({**full_trace(), "conflicts": [conflict()]})], [answer_all("confirmed")])
+    page = (tmp_path / "r.html").read_text(encoding="utf-8")
+    assert page.startswith("<!doctype html>") and '<meta name="color-scheme" content="light dark">' in page
+    assert "Начинать нельзя: есть блокеры" in page and "Противоречивые формулировки" in page
+    assert "Сторона А" in page and "refunded within 3 days" in page and "<script" not in page
+    assert "Полный отчёт со всеми находками: <code>r.md</code>" in page
+
+    import json
+    from specflow.models import QuestionsResult, ReviewResult, RunPassport, SetReviewResult, SliceResult, Verdict
+    from specflow.report.html import render_html
+
+    data = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
+    args = (make_doc(), RunPassport.model_validate(data["passport"]), Verdict.model_validate(data["verdict"]),
+            SliceResult.model_validate(data["slice"]), ReviewResult.model_validate(data["review"]),
+            SetReviewResult.model_validate(data["set_review"]), None, QuestionsResult.model_validate(data["questions"]))
+    assert render_html(*args, md_name="r.md") == render_html(*args, md_name="r.md")
+    assert html_path(tmp_path / "x.html").name == "x.visual.html"
+
+
+def test_visual_html_report_escapes_model_and_document_text(tmp_path):
+    hostile = {**conflict(), "explanation": "<script>alert(1)</script> & <b>x</b>"}
+    outcome, text, _ = run_with(tmp_path, [ok({**full_trace(), "conflicts": [hostile]})], [answer_all("confirmed")])
+    page = (tmp_path / "r.html").read_text(encoding="utf-8")
+    assert "&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;b&gt;x&lt;/b&gt;" in page
+    assert "<script" not in page and "<b>x</b>" not in page

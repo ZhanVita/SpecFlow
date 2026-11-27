@@ -593,7 +593,9 @@ async def run_setreview(doc: SourceDocument, sl: SliceResult, scheduler: Schedul
                                              "scopes_unchecked": [], "comparisons": []}) for a in got]
             trace_ids += [r.id for r in group]
         else:
-            answers += [a.model_copy(update={"trace": []}) for a in got]
+            # the trace call owns the trace: the main call can neither fill it nor mark it unchecked
+            answers += [a.model_copy(update={"trace": [], "scopes_unchecked": [
+                u for u in a.scopes_unchecked if u.scope != Scope.trace]}) for a in got]
 
     gated = gate(doc, requirements, answers, trace_ids)
     for scope, reason in gated.unchecked.items():

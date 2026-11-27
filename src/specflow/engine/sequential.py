@@ -48,6 +48,7 @@ from specflow.stages.slice import markers, run_slice
 from specflow.stages.verdict import Coverage, decide, unchecked
 from specflow.prompts import bundle_sha256
 from specflow.report.render import PassportFacts, render_diagnostic, write_atomic
+from specflow.report.html import render_html
 from specflow.report.review import render_review
 from specflow.version import agent_version
 
@@ -222,6 +223,13 @@ def json_path(output_path: Path) -> Path:
     return output_path.with_suffix(".json")
 
 
+def html_path(output_path: Path) -> Path:
+    """report.md -> report.html; a report already named *.html gets *.visual.html."""
+    if output_path.suffix.lower() in (".html", ".htm"):
+        return output_path.with_name(output_path.stem + ".visual.html")
+    return output_path.with_suffix(".html")
+
+
 def run(input_path: Path, output_path: Path, settings: Settings, backend: Backend | None = None) -> RunOutcome:
     started = datetime.now().astimezone()
     result = ingest(input_path, settings)
@@ -258,6 +266,9 @@ def run(input_path: Path, output_path: Path, settings: Settings, backend: Backen
                          "default" if settings.question_call else "без вызова для вопросов")
     write_atomic(output_path, render_review(result, passport, state.verdict, state.slice, state.review,
                                             state.setreview, state.verify, state.questions))
+    write_atomic(html_path(output_path), render_html(result, passport, state.verdict, state.slice, state.review,
+                                                     state.setreview, state.verify, state.questions,
+                                                     md_name=output_path.name))
     report_json = {
         "passport": passport.model_dump(mode="json"),
         "verdict": state.verdict.model_dump(mode="json"),

@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 from specflow.config import ConfigError, load_settings
-from specflow.engine.sequential import EXIT_CONFIG, EXIT_INCOMPLETE, EXIT_UNUSABLE_INPUT, json_path, run
+from specflow.engine.sequential import html_path, EXIT_CONFIG, EXIT_INCOMPLETE, EXIT_UNUSABLE_INPUT, json_path, run
 from specflow.version import agent_version
 
 
@@ -150,8 +150,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Отчёт с диагнозом: {outcome.report_path}")
     elif outcome.exit_code == EXIT_INCOMPLETE:
         print(f"Проверка не завершена; итог — «недостаточно данных». Отчёт: {outcome.report_path}")
+        print(f"Наглядный отчёт: {html_path(outcome.report_path)}")
     else:
         print(f"Отчёт: {outcome.report_path}")
+        print(f"Наглядный отчёт: {html_path(outcome.report_path)}")
     return outcome.exit_code
 
 

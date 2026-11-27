@@ -8,12 +8,12 @@ SpecFlow is a requirements-review agent built for the BCC-HUB x MNU FinTech Hack
 
 - one command: `uv run --locked specflow <input> <report>`;
 - input: PDF, Markdown or plain text;
-- output: a Markdown report plus `report.json` beside it.
+- output: a Markdown report, a visual HTML report (`report.html`, rendered deterministically in code from the same data) and `report.json` beside it.
 
 ## Verify in three commands
 
 ```bash
-uv run --locked pytest                                                # 228 tests, no API key needed
+uv run --locked pytest                                                # 231 tests, no API key needed
 uv run --locked specflow tests/fixtures/missing.pdf out/r.md; echo $? # unusable input: diagnostic report, exit 2
 uv run --locked specflow --check-model                                # with a key in .env: one structured call
 ```
@@ -31,7 +31,7 @@ A full run needs one key in `.env` (copy `.env.example`): `GEMINI_API_KEY`, `OPE
 | §3 Check the set as a whole | `stages/setreview.py`: conflicts (both sides quoted), unfulfilled obligations (with searched scope), trace goal → requirement → data/interface → acceptance | `tests/test_setreview.py` |
 | §4 Any LLM; model named in the instructions | `llm/port.py`, `llm/backends/{openai,gemini,anthropic}.py`, `llm/select.py`; defaults in `README.md` | `tests/test_contract.py` (one contract for every adapter), `tests/test_llm.py` |
 | §5 Criteria from 29148 §5.2.5, §5.2.6 and IEEE 830 §4.3 | `criteria/criteria.yaml` (data, versioned, hashed into the passport) | `tests/test_review.py` |
-| §6 Report in Russian, as a file | `report/review.py`, `report/render.py` (atomic UTF-8 write, escaped document text) | `tests/test_review_report.py` |
+| §6 Report in Russian, as a file | `report/review.py` (Markdown), `report/html.py` (visual HTML, no model call), `report/render.py` (atomic UTF-8 write, escaped document text) | `tests/test_review_report.py` |
 | §6 Run passport: document, date, model, agent version (commit or tag) | `RunPassport` in `models.py`; version from git in `version.py` | `tests/test_review_report.py` |
 | §6 Slicing table: report id, document id, summary, with a quote when the document has no numbers | report section 2 | `tests/test_slice.py`, `tests/test_review_report.py` |
 | §6 Check of each requirement | report section 3 | `tests/test_review.py` |

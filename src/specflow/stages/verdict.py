@@ -151,7 +151,8 @@ def n_findings(n: int) -> str:
     return f"{n} находок"
 
 
-def fix_first(findings: list[Finding], limit: int = 5) -> list[str]:
+def fix_first_findings(findings: list[Finding], limit: int = 5) -> list[Finding]:
+    """The findings to fix first: most severe and confirmed first, one per place."""
     ranked = sorted(
         (f for f in findings if f.severity in (Severity.critical, Severity.major)),
         key=lambda f: (SEVERITY_ORDER[f.severity], f.status != FindingStatus.confirmed, f.scope != "set", f.id),
@@ -162,8 +163,12 @@ def fix_first(findings: list[Finding], limit: int = 5) -> list[str]:
             break
         if not any(same_place(f, c) for c in chosen):
             chosen.append(f)
+    return chosen
+
+
+def fix_first(findings: list[Finding], limit: int = 5) -> list[str]:
     out = []
-    for f in chosen:
+    for f in fix_first_findings(findings, limit):
         ids = f.requirement_ids
         where = ", ".join(ids[:3]) + (f" и ещё {len(ids) - 3}" if len(ids) > 3 else "") if ids else "набор"
         if f.scope == "set":
