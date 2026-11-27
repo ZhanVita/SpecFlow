@@ -1,0 +1,211 @@
+# Golden file for the organizer's sample ("Уведомление о расходах по карте").
+# Written from our own reading of the source document, before looking at any
+# agent output for this step. Every anchor is an exact quote that must occur
+# in exactly one block of the document, as Markdown and as PDF.
+#
+# required    defects the agent must find (recall is measured on these)
+# acceptable  real but debatable defects: a finding here is neither a miss nor a false flag
+# clean       statements with no defect: any open finding on them is a false flag
+# traps       plausible findings that are wrong: a finding with a listed criterion
+#             or defect type on the anchor is a false flag
+# questions   decisions the owners must make: a question citing the anchor covers it
+#
+# This file is the only place sample terms may appear.
+
+document: requirements.md
+version: 1
+
+requirements:
+  # Every statement a tester or developer depends on. Recall of the slice.
+  - "Держатель активной карты KZT задаёт целый порог от 1 000 до 1 000 000 ₸ включительно."
+  - "По умолчанию уведомление выключено."
+  - "Месяц определяется по дате совершения покупки в Алматы."
+  - "В расходы входят проведённые покупки."
+  - "Возврат уменьшает расходы месяца исходной покупки."
+  - "Переводы и снятие наличных исключаются."
+  - "Когда расходы переходят от суммы ниже порога к сумме, равной порогу или выше, клиент получает push."
+  - "На карту приходится максимум один такой push за календарный месяц."
+  - "При изменении порога накопленная сумма сохраняется."
+  - "следующее достижение вызывает push независимо от истории предыдущей настройки"
+  - "Сервис передаёт push на отправку в течение минуты после получения события."
+  - "сумму покупки в тиынах"
+  - "порог в тенге"
+  - "Приложение читает и сохраняет настройки через дочерний документ"
+  - "Повторная доставка одного события процессинга сохраняет исходный итог."
+  - "Сервис расходов → push: передать последние четыре цифры карты и сумму при достижении порога."
+  - "При ошибке ввода сообщение появляется под полем."
+  - "Итог 50 000 ₸ и один push"
+  - "Февральский счётчик вырос на 4 000 ₸"
+  - "Счётчик показывает 19 900 ₸"
+  - "Проверить пользовательскую сессию."
+  - "Проверить принадлежность карты клиенту."
+  - "Заменить настройку и вернуть результат сохранения."
+  - "При отклонении суммы вернуть прежнее состояние и результат ERROR."
+  - "Целое число тенге, обе границы включены."
+  - "Повторное сохранение заменяет действующую настройку."
+  - "Изменение порога сохраняет накопленные расходы."
+  - "Для чужой карты возвращается 404, как и для отсутствующей карты."
+  - "Ответ в случае, если параметры запроса заполнены неверно."
+
+required:
+  - id: unit-conversion
+    note: "Purchase amounts are stored in tiyn and the threshold in tenge; the comparison needs a conversion rule the document never gives. Not a contradiction: two quantities, two units."
+    anchors: ["сумму покупки в тиынах", "порог в тенге"]
+    criteria: [set_complete, complete, unambiguous]
+    severity: critical
+
+  - id: error-status
+    note: "Invalid amount is described three ways: the method logic returns ERROR, the status list says 400 for invalid parameters, and the 200 example carries an ERROR body."
+    anchors:
+      - '{"result":"ERROR","message":"Проверьте сумму"}'
+      - "Ответ в случае, если параметры запроса заполнены неверно."
+      - "При отклонении суммы вернуть прежнее состояние и результат ERROR."
+    criteria: [set_consistent, unambiguous, complete]
+    severity: critical
+
+  - id: month-boundary
+    note: "The rule assigns a purchase to the month it was made; the acceptance example made on 31 January expects the February counter to grow."
+    anchors: ["Месяц определяется по дате совершения покупки в Алматы.", "Февральский счётчик вырос на 4 000 ₸"]
+    criteria: [set_consistent, unambiguous, verifiable]
+    severity: critical
+
+  - id: push-limit-vs-reset
+    note: "At most one push per card per month, yet after a threshold change the next crossing sends a push regardless of history."
+    anchors: ["На карту приходится максимум один такой push за календарный месяц.", "следующее достижение вызывает push независимо от истории предыдущей настройки"]
+    criteria: [set_consistent, unambiguous]
+    severity: major
+
+  - id: no-read-contract
+    note: "The app must read and save settings through Part B, but Part B describes only a save (a GET that replaces the setting); the description even says 'чтение порога'."
+    anchors: ["Приложение читает и сохраняет настройки через дочерний документ", "Сохранение порога. Функциональные требования: чтение порога"]
+    criteria: [set_complete, complete, unambiguous, set_consistent]
+    severity: major
+
+  - id: get-changes-state
+    note: "A GET request replaces a stored setting."
+    anchors: ["Заменить настройку и вернуть результат сохранения.", "REST type | GET"]
+    criteria: [appropriate, set_consistent, unambiguous, complete]
+    severity: major
+
+  - id: prod-url-missing
+    note: "Prod URL is a dash."
+    anchors: ["Dev: /alerts/saveLimit . Prod: —"]
+    criteria: [complete, set_complete]
+    severity: major
+
+  - id: push-amount
+    note: "Which amount goes into the push: the purchase, the month total or the threshold?"
+    anchors: ["Сервис расходов → push: передать последние четыре цифры карты и сумму при достижении порога."]
+    criteria: [unambiguous, complete]
+    severity: major
+
+  - id: forbidden-vs-not-found
+    note: "The 403 section says a foreign card gets 404."
+    anchors: ["Для чужой карты возвращается 404, как и для отсутствующей карты."]
+    criteria: [unambiguous, set_consistent, complete]
+    severity: minor
+
+  - id: test-section-placeholder
+    note: "The testing requirements section holds only a placeholder."
+    anchors: ["заполняются тестировщиками"]
+    criteria: [complete, set_complete, set_validatable]
+    severity: major
+
+  - id: redelivery-total
+    note: "'Сохраняет исходный итог' does not say which total, nor how a repeated event is recognised."
+    anchors: ["Повторная доставка одного события процессинга сохраняет исходный итог."]
+    criteria: [unambiguous, complete, verifiable]
+    severity: major
+
+acceptable:
+  - id: nfr-event
+    anchors: ["Сервис передаёт push на отправку в течение минуты после получения события."]
+  - id: refund-details
+    anchors: ["Возврат уменьшает расходы месяца исходной покупки."]
+  - id: inactive-card
+    anchors: ["Держатель активной карты KZT задаёт целый порог от 1 000 до 1 000 000 ₸ включительно."]
+  - id: error-message-text
+    anchors: ["При ошибке ввода сообщение появляется под полем."]
+  - id: ui-month-total
+    anchors: ["сумма за месяц"]
+  - id: month-storage
+    anchors: ["Хранить идентификатор карты, месяц, идентификатор операции"]
+  - id: sent-flag
+    anchors: ["признак отправки"]
+  - id: content-type-without-body
+    anchors: ["Тело не используется."]
+  - id: response-types
+    anchors: ["При успехе | Порог в тенге", "«0» или «1» | Признак включения"]
+  - id: status-201
+    anchors: ["Если результат 200 или 201 — успешный."]
+  - id: session-rules
+    anchors: ["Проверить пользовательскую сессию.", "Bearer, сессия владельца карты"]
+  - id: previous-state
+    anchors: ["При отклонении суммы вернуть прежнее состояние и результат ERROR."]
+  - id: card-id-size
+    anchors: ["Карта клиента | Идентификатор карты"]
+  - id: document-metadata
+    anchors: ["Документ (версия/дата) в источнике не заполнен."]
+  - id: swagger-missing
+    anchors: ["Swagger | —"]
+  - id: architecture-chain
+    anchors: ["Мобильное приложение → сервис настроек."]
+  - id: duplicated-rules
+    anchors: ["Изменение порога сохраняет накопленные расходы.", "Целое число тенге, обе границы включены."]
+  - id: settings-unavailable
+    anchors: ["Сервис расходов → настройки: получить порог карты."]
+  - id: switch-check
+    anchors: ["Проверить сумму и переключатель."]
+  - id: acceptance-coverage
+    anchors: ["Итог 50 000 ₸ и один push"]
+
+clean:
+  - "Переводы и снятие наличных исключаются."
+  - "По умолчанию уведомление выключено."
+  - "Повторное сохранение заменяет действующую настройку."
+  - "Счётчик показывает 19 900 ₸"
+
+traps:
+  - id: units-not-a-contradiction
+    note: "Tiyn and tenge measure two different quantities; the defect is the missing conversion, not a conflict."
+    anchors: ["сумму покупки в тиынах", "порог в тенге"]
+    wrong_criteria: [set_consistent]
+    wrong_defect_types: [contradiction]
+  - id: boundary-example-is-right
+    note: "48 500 + 1 500 reaches the threshold exactly; Ф-3 says equal triggers the push."
+    anchors: ["Итог 50 000 ₸ и один push"]
+    wrong_criteria: [set_consistent]
+    wrong_defect_types: [contradiction]
+  - id: transfer-example-is-right
+    note: "Transfers are excluded, so the counter stays at 19 900."
+    anchors: ["Счётчик показывает 19 900 ₸"]
+    wrong_criteria: [set_consistent]
+    wrong_defect_types: [contradiction]
+  - id: repeated-rule-agrees
+    note: "Part B repeats Ф-4; the two agree."
+    anchors: ["Изменение порога сохраняет накопленные расходы."]
+    wrong_criteria: [set_consistent]
+    wrong_defect_types: [contradiction]
+  - id: bounds-agree
+    note: "Ф-1 and Part B give the same bounds in the same unit."
+    anchors: ["Целое число тенге, обе границы включены."]
+    wrong_criteria: [set_consistent]
+    wrong_defect_types: [contradiction]
+
+questions:
+  - id: q-month
+    anchors: ["Месяц определяется по дате совершения покупки в Алматы.", "Февральский счётчик вырос на 4 000 ₸"]
+  - id: q-push-after-change
+    anchors: ["На карту приходится максимум один такой push за календарный месяц.", "следующее достижение вызывает push независимо от истории предыдущей настройки"]
+  - id: q-units
+    anchors: ["сумму покупки в тиынах", "порог в тенге"]
+  - id: q-error-status
+    anchors: ['{"result":"ERROR","message":"Проверьте сумму"}', "Ответ в случае, если параметры запроса заполнены неверно.", "При отклонении суммы вернуть прежнее состояние и результат ERROR."]
+  - id: q-read
+    anchors: ["Приложение читает и сохраняет настройки через дочерний документ", "Сохранение порога. Функциональные требования: чтение порога"]
+  - id: q-push-amount
+    anchors: ["Сервис расходов → push: передать последние четыре цифры карты и сумму при достижении порога."]
+  - id: q-refund
+    anchors: ["Возврат уменьшает расходы месяца исходной покупки."]
+  - id: q-prod-url
+    anchors: ["Dev: /alerts/saveLimit . Prod: —"]
