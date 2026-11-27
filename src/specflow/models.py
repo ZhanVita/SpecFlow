@@ -475,3 +475,43 @@ class VerifyResult(Strict):
     after: SeverityCounts = Field(default_factory=SeverityCounts)
     batches: int = 0
     degraded: list[str] = Field(default_factory=list)
+
+
+class QuestionPriority(StrEnum):
+    high = "high"
+    medium = "medium"
+    low = "low"
+
+
+class Question(Strict):
+    id: str  # stable: hash of evidence block ids and criterion group, suffixed on collision
+    addressee_role: str  # Russian, for the report
+    role_key: str | None = None  # the closed-list role, when known
+    text: str
+    evidence: list[Span]
+    requirement_ids: list[str] = Field(default_factory=list)
+    set_scope: bool = False  # concerns the set as a whole
+    options: list[QuestionOption]
+    why_it_matters: str | None = None
+    unblocks: str | None = None  # the decision the answer unblocks
+    finding_ids: list[str] = Field(default_factory=list)
+    sources: list[str] = Field(default_factory=list)  # candidate, finding or missing-fact ids it answers
+    priority: QuestionPriority
+    merged: bool = True  # False: a review candidate passed through without the merge call
+
+
+class DroppedQuestion(Strict):
+    sources: list[str]
+    text: str
+    reason: str
+
+
+class QuestionsResult(Strict):
+    questions: list[Question]
+    dropped: list[DroppedQuestion] = Field(default_factory=list)
+    candidates: int = 0  # review candidates with grounded evidence
+    candidates_without_evidence: int = 0
+    seeds: int = 0  # set findings, inconclusive verifications and missing facts offered to the call
+    not_formed: list[str] = Field(default_factory=list)  # mandatory sources no question answers
+    merge_call: bool = False  # the merge-and-sharpen call ran and answered
+    degraded: list[str] = Field(default_factory=list)

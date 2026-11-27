@@ -18,6 +18,8 @@ from specflow.models import (
     DispositionStatus,
     Finding,
     FindingOrigin,
+    QuestionPriority,
+    QuestionsResult,
     FindingStatus,
     ReviewResult,
     Severity,
@@ -544,9 +546,72 @@ def _summary(doc: SourceDocument, sl: SliceResult | None, rv: ReviewResult | Non
     return out
 
 
+QUESTIONS_HEADING = "Вопросы для уточнения"
+PRIORITY_RU = {QuestionPriority.high: "высокий приоритет", QuestionPriority.medium: "средний приоритет",
+               QuestionPriority.low: "низкий приоритет"}
+NO_ROLE = "Адресат не из списка ролей"
+
+
+def _questions(doc: SourceDocument, qr: QuestionsResult) -> list[str]:
+    by_id = {b.id: b for b in doc.blocks}
+    qs = qr.questions
+    counts = Counter(q.priority for q in qs)
+    how = ("Кандидаты объединены и уточнены отдельным обращением к модели."
+           if qr.merge_call else "Отдельное обращение для объединения не выполнялось: вопросы даны так, как их "
+                                 "предложила проверка требований, поэтому возможны близкие повторы.")
+    out = [
+        f"Вопросов: **{len(qs)}** (высокий приоритет {counts[QuestionPriority.high]}, средний "
+        f"{counts[QuestionPriority.medium]}, низкий {counts[QuestionPriority.low]}). Источники: {qr.candidates} "
+        f"вопросов из проверки требований и {qr.seeds} находок, по которым нужно решение владельцев документа. {how}",
+        "",
+        "Каждый вопрос опирается на точный фрагмент документа, адресован конкретной роли и даёт не меньше двух "
+        "вариантов ответа, ведущих к разным результатам приёмочного теста. Ответа по умолчанию агент не "
+        "предлагает: пока вопрос открыт, связанные требования и находки остаются открытыми. Приоритет определяет "
+        "код: высокий — вопрос связан с критичным дефектом или без ответа нельзя написать приёмочный тест на "
+        "деньги или доступ.",
+        "",
+    ]
+    if not qs:
+        out += ["Вопросов нет.", ""]
+    roles: dict[str, list] = {}
+    for q in qs:
+        roles.setdefault(q.addressee_role or NO_ROLE, []).append(q)
+    for role, items in roles.items():
+        out += [f"### {esc(role)}", ""]
+        for q in items:
+            refs = ", ".join(q.requirement_ids[:6]) + ("…" if len(q.requirement_ids) > 6 else "")
+            if q.set_scope and not refs:
+                refs = "набор целиком"
+            links = f"; находки {', '.join(q.finding_ids)}" if q.finding_ids else ""
+            out.append(f"- **{q.id} · {PRIORITY_RU[q.priority]}.** {esc(q.text)}")
+            for sp in q.evidence[:3]:
+                out.append(f"  - Фрагмент: «{cell(clip(sp.text, 300))}» — {place(by_id[sp.block_id])}.")
+            out.append(f"  - К чему относится: {refs or '—'}{links}.")
+            out.append("  - Варианты ответа:")
+            for n, o in enumerate(q.options, 1):
+                out.append(f"    {n}. {esc(o.answer)} → {esc(o.outcome)}")
+            if q.why_it_matters:
+                out.append(f"  - Почему важно: {esc(q.why_it_matters)}")
+            if q.unblocks:
+                out.append(f"  - Что разблокирует ответ: {esc(q.unblocks)}")
+        out.append("")
+    if qr.not_formed:
+        out += [f"**Не сформулированы вопросы** по источникам, которые требуют решения: {', '.join(qr.not_formed)}. "
+                "Они остаются открытыми в разделах 3 и 4.", ""]
+    if qr.dropped or qr.candidates_without_evidence:
+        total = len(qr.dropped) + qr.candidates_without_evidence
+        out += [f"<details><summary>Отброшено вопросов: {total}</summary>", ""]
+        if qr.candidates_without_evidence:
+            out.append(f"- Без подтверждённого фрагмента документа: {qr.candidates_without_evidence}.")
+        for d in qr.dropped:
+            out.append(f"- {esc(clip(d.text, 200))} ({', '.join(d.sources) or 'без источника'}) — {esc(d.reason)}")
+        out += ["", "</details>", ""]
+    return out
+
+
 def render_review(doc: SourceDocument, passport: RunPassport, verdict: Verdict, sl: SliceResult | None = None,
                   rv: ReviewResult | None = None, sr: SetReviewResult | None = None,
-                  vr: VerifyResult | None = None) -> str:
+                  vr: VerifyResult | None = None, qr: QuestionsResult | None = None) -> str:
     out = ["# Отчёт о проверке требований", ""]
     out += [f"## 1. {HEADINGS[0]}", "", *_passport(passport), ""]
     out += [f"## 2. {HEADINGS[1]}", ""]
@@ -563,4 +628,10 @@ def render_review(doc: SourceDocument, passport: RunPassport, verdict: Verdict, 
     if verdict.fix_first:
         out += ["**Что исправить в первую очередь.**", ""] + [f"{i}. {esc(x)}" for i, x in enumerate(verdict.fix_first, 1)]
         out.append("")
+    if qr is not None and qr.questions:
+        high = sum(1 for q in qr.questions if q.priority == QuestionPriority.high)
+        out += [f"**Что уточнить у владельцев документа:** {len(qr.questions)} вопросов, из них высокого приоритета "
+                f"{high} — раздел 7.", ""]
+    out += [f"## 7. {QUESTIONS_HEADING}", ""]
+    out += _questions(doc, qr) if qr is not None else [NOT_RUN, ""]
     return "\n".join(out)

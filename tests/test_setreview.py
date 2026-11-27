@@ -391,11 +391,11 @@ def full_trace(**kw):
     return set_answer(trace=trace_rows([r.id for r in REQS], acceptance="not_applicable", **kw))
 
 
-def run_with(tmp_path, setreview, verify=()):
+def run_with(tmp_path, setreview, verify=(), questions=()):
     src = tmp_path / "spec.md"
     src.write_text(DOC, encoding="utf-8")
-    backend = FakeBackend({"slice": [slice_answer()], "review": [clean_review], "setreview": list(setreview),
-                           "verify": list(verify)})
+    backend = FakeBackend({"slice": [slice_answer()], "review": [globals()["clean_review"]],
+                           "setreview": list(setreview), "verify": list(verify), "questions": list(questions)})
     outcome = run(src, tmp_path / "r.md", Settings(run_dir=tmp_path / "runs", env={}), backend=backend)
     report = tmp_path / "r.md"
     return outcome, report.read_text(encoding="utf-8") if report.exists() else None, backend

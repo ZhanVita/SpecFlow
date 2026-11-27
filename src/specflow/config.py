@@ -28,6 +28,7 @@ class Settings(BaseModel):
     time_limit_s: float = Field(default=900.0, gt=0)
     concurrency: int | None = Field(default=None, gt=0)  # None: the backend's own default
     requests_per_minute: float | None = Field(default=None, gt=0)
+    question_call: bool = True  # the merge-and-sharpen call for questions; off saves one request
     # Only SpecFlow's own variables; may hold keys, so never shown or serialised.
     env: dict[str, str] = Field(default_factory=dict, repr=False, exclude=True)
 
@@ -79,6 +80,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
             time_limit_s=number("SPECFLOW_TIME_LIMIT_S", 900.0, float),
             concurrency=int(number("SPECFLOW_CONCURRENCY", 0, int)) or None,
             requests_per_minute=number("SPECFLOW_RPM", 0, float) or None,
+            question_call=(env.get("SPECFLOW_QUESTION_CALL") or "1").strip().lower() not in ("0", "false", "no", "off"),
             env=env,
         )
     except ValidationError as exc:

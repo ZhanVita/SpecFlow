@@ -26,6 +26,8 @@ from specflow.models import (
     Diagnostic,
     DispositionStatus,
     FindingStatus,
+    QuestionPriority,
+    QuestionsResult,
     ReviewResult,
     RunPassport,
     SetReviewResult,
@@ -40,6 +42,7 @@ from specflow.models import (
 from specflow.criteria import criteria
 from specflow.stages.review import plan_batches, run_review
 from specflow.stages.setreview import SECONDS_PER_CALL as SET_SECONDS_PER_CALL, groups as set_groups, run_setreview
+from specflow.stages.questions import run_questions
 from specflow.stages.verify import run_verify
 from specflow.stages.slice import markers, run_slice
 from specflow.stages.verdict import Coverage, decide, unchecked
@@ -106,7 +109,7 @@ def _context(doc: SourceDocument, settings: Settings, started: datetime, backend
 
 def _passport(doc: SourceDocument, ctx: RunContext, started: datetime, exit_code: int,
               degraded: list[str], rejected_findings: int = 0, limits: list[str] | None = None,
-              state: "RunState | None" = None) -> RunPassport:
+              state: "RunState | None" = None, profile: str = "default") -> RunPassport:
     totals = ctx.journal.totals
     findings = state.findings if state else []
     verified = len(state.verify.selected) if state and state.verify else 0
@@ -134,6 +137,7 @@ def _passport(doc: SourceDocument, ctx: RunContext, started: datetime, exit_code
         unverified_findings=sum(1 for f in findings if f.status == FindingStatus.unverified),
         degraded_stages=degraded,
         limit_notes=list(limits or []),
+        profile=profile,
         exit_code=exit_code,
     )
 
@@ -146,6 +150,7 @@ class RunState:
     review: ReviewResult | None = None
     setreview: SetReviewResult | None = None
     verify: VerifyResult | None = None
+    questions: QuestionsResult | None = None
     verdict: Verdict | None = None
     degraded: list[str] = field(default_factory=list)
 
@@ -154,7 +159,7 @@ class RunState:
         return (self.review.findings if self.review else []) + (self.setreview.findings if self.setreview else [])
 
 
-async def _review(doc: SourceDocument, ctx: RunContext) -> RunState:
+async def _review(doc: SourceDocument, ctx: RunContext, settings: Settings) -> RunState:
     state = RunState()
     state.slice = await run_slice(doc, ctx.scheduler)
     state.degraded += state.slice.degraded
@@ -187,6 +192,10 @@ async def _review(doc: SourceDocument, ctx: RunContext) -> RunState:
     state.review.findings = [by_id[f.id] for f in state.review.findings]
     state.setreview.findings = [by_id[f.id] for f in state.setreview.findings]
 
+    state.questions = await run_questions(doc, state.slice.requirements, state.review.reviews, state.findings,
+                                          ctx.scheduler, merge_call=settings.question_call)
+    state.degraded += state.questions.degraded
+
     coverage = Coverage(
         requirements=len(state.slice.requirements),
         unchecked_requirements=unchecked(state.review.reviews),
@@ -196,6 +205,7 @@ async def _review(doc: SourceDocument, ctx: RunContext) -> RunState:
         undecided_blocks=[d.block_id for d in state.slice.dispositions
                           if d.status == DispositionStatus.uncertain and not d.reflagged],
         degraded_stages=state.degraded,
+        high_priority_open_questions=sum(1 for q in state.questions.questions if q.priority == QuestionPriority.high),
         unverifiable_findings=[f.id for f in state.findings
                                if f.verification is not None and f.verification.outcome in (VerifyOutcome.failed, VerifyOutcome.missing)],
     )
@@ -230,7 +240,7 @@ def run(input_path: Path, output_path: Path, settings: Settings, backend: Backen
 
     async def go():
         try:
-            return await _review(result, ctx)
+            return await _review(result, ctx, settings)
         finally:
             await ctx.backend.aclose()
 
@@ -242,9 +252,10 @@ def run(input_path: Path, output_path: Path, settings: Settings, backend: Backen
     exit_code = EXIT_INCOMPLETE if state.verdict.decision == VerdictDecision.insufficient else EXIT_OK
     rejected = (state.review.rejected_findings if state.review else 0) + (
         len(state.setreview.rejected) if state.setreview else 0)
-    passport = _passport(result, ctx, started, exit_code, state.degraded, rejected, ctx.scheduler.budget_notes, state)
+    passport = _passport(result, ctx, started, exit_code, state.degraded, rejected, ctx.scheduler.budget_notes, state,
+                         "default" if settings.question_call else "без вызова для вопросов")
     write_atomic(output_path, render_review(result, passport, state.verdict, state.slice, state.review,
-                                            state.setreview, state.verify))
+                                            state.setreview, state.verify, state.questions))
     report_json = {
         "passport": passport.model_dump(mode="json"),
         "verdict": state.verdict.model_dump(mode="json"),
@@ -252,6 +263,7 @@ def run(input_path: Path, output_path: Path, settings: Settings, backend: Backen
         "review": state.review.model_dump(mode="json") if state.review else None,
         "set_review": state.setreview.model_dump(mode="json") if state.setreview else None,
         "verification": state.verify.model_dump(mode="json") if state.verify else None,
+        "questions": state.questions.model_dump(mode="json") if state.questions else None,
         "document": {"blocks": len(result.blocks), "pages": len(result.pages)},
     }
     write_atomic(json_path(output_path), json.dumps(report_json, ensure_ascii=False, indent=2))
