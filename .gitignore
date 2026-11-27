@@ -16,3 +16,6 @@ dist/
 runs/
 out/
 .specflow/
+
+# Eval runs (the scores in evals/results/ are committed)
+evals/out/

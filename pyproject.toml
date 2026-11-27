@@ -34,4 +34,5 @@ packages = ["src/specflow"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-q --basetemp=.pytest_tmp"
