@@ -8,7 +8,7 @@
 #   needs_context it cannot be judged from the document alone; stated once at
 #                 document level and turned into questions only when a review
 #                 names a concrete missing fact
-version: 1
+version: 2
 
 requirement:
   - id: appropriate
@@ -89,36 +89,83 @@ requirement:
     assessability: needs_context
     meaning: "It follows the organisation's approved template and style for requirements; without that template it cannot be judged, and models over-flag it."
 
+# Set criteria. `scope` says which part of the set review answers for it:
+#   conflicts  pairs of statements with incompatible outcomes (both sides cited)
+#   gaps       obligations the document creates and never fulfils
+#   trace      goal -> requirement -> data/interface -> acceptance links
+#   issues     other set-level defects, each with a quote
 set:
   - id: set_complete
     name: Полнота набора
     standard: ISO/IEC/IEEE 29148:2018 §5.2.6 a)
     assessability: document
+    scope: gaps
+    meaning: "The set needs nothing else to be understood and built: every obligation, reference, term and case it opens is closed somewhere in the document."
+    checklist:
+      - "Does a statement promise, require or refer to something (a rule, a list, a value, a document, a later section, a format, a role) that the document never gives?"
+      - "Is a term, quantity or code used in rules but never defined, or defined in one place and needed in a form the document never states?"
+      - "When two quantities are compared, computed together or passed between parts of the system, does the document state how one is turned into the other?"
+      - "Are sections or fields present only as headings, templates or placeholders where content is needed to build or test?"
   - id: set_consistent
     name: Непротиворечивость
-    standard: ISO/IEC/IEEE 29148:2018 §5.2.6 b)
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.6 b); IEEE Std 830-1998 §4.3.6
     assessability: document
+    scope: conflicts
+    meaning: "No two statements give incompatible outcomes for the same entity under the same conditions; terms, units and measurement systems are used homogeneously."
+    checklist:
+      - "Is one behaviour, outcome or response described in several places (a rule, a list, a table, an example, a diagram description), and do those descriptions give different results for the same input or situation?"
+      - "Do two statements set different limits, counts, orders, formats or time rules for the same thing under the same conditions?"
+      - "Does an example or acceptance criterion contradict the rule it illustrates?"
+      - "Is the same quantity expressed in different units or measurement systems in places that must agree?"
+      - "Does one statement allow what another forbids, or require an order of events another reverses?"
   - id: set_feasible
     name: Выполнимость набора
     standard: ISO/IEC/IEEE 29148:2018 §5.2.6 c)
     assessability: needs_context
+    scope: issues
+    meaning: "The set can be met within the life-cycle constraints (cost, schedule, technology, regulation) with acceptable risk."
   - id: set_comprehensible
     name: Понятность
     standard: ISO/IEC/IEEE 29148:2018 §5.2.6 d)
     assessability: document
+    scope: issues
+    meaning: "The set is written so that it is clear what is expected of the system and how it relates to the system and its environment."
+    checklist:
+      - "Is the system boundary clear: which parts of the behaviour belong to this system and which to its neighbours?"
+      - "Are names of components, roles and data used consistently across sections, so a reader can tell when two passages mean the same thing?"
   - id: set_validatable
     name: Возможность валидации
     standard: ISO/IEC/IEEE 29148:2018 §5.2.6 e)
     assessability: document
+    scope: issues
+    meaning: "It is possible to show that the set, if met, achieves the stated goals and needs."
+    checklist:
+      - "Is there a stated goal or need against which the set can be validated?"
+      - "Do the acceptance criteria cover the main rules, so that passing them shows the goal is met?"
   - id: traceable
     name: Трассируемость
     standard: IEEE Std 830-1998 §4.3.8
     assessability: document
+    scope: trace
+    meaning: "Each requirement can be followed back to a goal and forward to the data or interface it needs and to an acceptance criterion that tests it."
+    checklist:
+      - "Which stated goal or need does the requirement serve?"
+      - "Which data item, message or interface does it need, and is that described?"
+      - "Which acceptance criterion or test case checks it?"
   - id: modifiable
     name: Модифицируемость
     standard: IEEE Std 830-1998 §4.3.7
     assessability: document
+    scope: issues
+    meaning: "The structure lets a change be made in one place: requirements are identified, not repeated, and cross-references are explicit."
+    checklist:
+      - "Is the same rule stated in several places, so a change in one place would leave the others outdated?"
+      - "Are requirements identified so that they can be referenced, and are cross-references explicit?"
   - id: ranked
     name: Ранжирование по важности
     standard: IEEE Std 830-1998 §4.3.5
     assessability: document
+    scope: issues
+    meaning: "Each requirement carries its importance or stability, so the team knows what to build first."
+    checklist:
+      - "Does the document give a priority, importance or stability for its requirements?"

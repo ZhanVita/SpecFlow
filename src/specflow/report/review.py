@@ -17,16 +17,23 @@ from specflow.models import (
     DefectType,
     DispositionStatus,
     Finding,
+    FindingOrigin,
     FindingStatus,
     ReviewResult,
     Severity,
     RequirementKind,
     RequirementOrigin,
     RunPassport,
+    SetReviewResult,
     SliceResult,
     SourceDocument,
+    TraceLinkKind,
+    TraceLinkStatus,
     Verdict,
+    VerifyOutcome,
+    VerifyResult,
 )
+from specflow.stages.verdict import OPEN
 from specflow.report.render import FORMAT_NAMES, ISSUE_NAMES, KIND_NAMES, _when, cell, esc
 
 HEADINGS = (
@@ -38,7 +45,7 @@ HEADINGS = (
     "Итог",
 )
 
-NOT_RUN = "_Этап не выполнялся: в этой версии агента он ещё не подключён._"
+NOT_RUN = "_Этап не выполнялся._"
 
 KIND_RU = {
     RequirementKind.functional: "функциональное",
@@ -166,6 +173,8 @@ def _passport(p: RunPassport) -> list[str]:
         ("Модель (ответила)", served),
         ("Версия агента", "specflow " + p.agent_version),
         ("Профиль", p.profile),
+        ("Проверено поиском контрпримера", f"{p.verified_findings} (опровергнуто {p.refuted_findings}, "
+                                           f"не подтверждено {p.unverified_findings})"),
         ("Хеш набора промптов", p.prompt_bundle_sha256[:16]),
         ("Версия критериев", p.criteria_version or "критерии ещё не подключены"),
         ("Обращений к модели", f"{p.attempts} (из кэша: {p.cache_hits})"),
@@ -213,20 +222,77 @@ def _pending(f: Finding) -> bool:
     return bool(f.verify_reasons) and f.status == FindingStatus.grounded
 
 
-def _finding_lines(f: Finding, by_id: dict[str, Block]) -> list[str]:
-    ev = f.evidence[0]
-    status = ""
+def status_short(f: Finding) -> str:
+    """The verification state in a few words, for lists."""
+    if f.status == FindingStatus.confirmed:
+        return "подтверждён проверкой"
+    if f.status == FindingStatus.refuted:
+        return "опровергнут проверкой"
+    if f.status == FindingStatus.unverified:
+        if f.verification and f.verification.outcome == VerifyOutcome.inconclusive:
+            return "проверка не дала ответа"
+        return "не подтверждён проверкой"
     if _pending(f):
-        status = " _Ещё не проверен поиском контрпримера: " + "; ".join(f.verify_reasons) + "._"
+        return "ещё не проверен поиском контрпримера"
+    return "цитата сверена"
+
+
+OUTCOME_RU = {
+    VerifyOutcome.confirmed: "подтверждено",
+    VerifyOutcome.refuted: "опровергнуто",
+    VerifyOutcome.inconclusive: "документ не даёт ответа",
+    VerifyOutcome.refutation_rejected: "опровержение не принято",
+    VerifyOutcome.missing: "ответа нет",
+    VerifyOutcome.failed: "проверка не выполнена",
+}
+
+
+def _verification_lines(f: Finding, by_id: dict[str, Block]) -> list[str]:
+    v = f.verification
+    if v is None:
+        if _pending(f):
+            return ["  - Проверка контрпримером: ещё не выполнялась (" + "; ".join(f.verify_reasons) + ")."]
+        return []
+    line = f"  - Проверка контрпримером ({'; '.join(f.verify_reasons)}): **{OUTCOME_RU[v.outcome]}**"
+    if v.reason:
+        line += f" — {esc(v.reason)}"
+    lines = [line.rstrip(".") + "."]
+    if v.passage is not None and v.outcome in (VerifyOutcome.refuted, VerifyOutcome.inconclusive):
+        lines.append(f"  - Контрпример: «{cell(clip(v.passage.text, 400))}» — {place(by_id[v.passage.block_id])}.")
+    if v.outcome == VerifyOutcome.inconclusive:
+        lines.append("  - Нужен ответ владельца требований; до ответа находка остаётся открытой.")
+    return lines
+
+
+def _evidence_lines(f: Finding, by_id: dict[str, Block]) -> list[str]:
+    if len(f.evidence) == 1:
+        ev = f.evidence[0]
+        return [f"  - Цитата: «{cell(clip(ev.text, 400))}» — {place(by_id[ev.block_id])}."]
+    names = ("Сторона А", "Сторона Б") if f.claims_contradiction and len(f.evidence) == 2 else None
+    out = []
+    for n, ev in enumerate(f.evidence, 1):
+        label = names[n - 1] if names else f"Цитата {n}"
+        out.append(f"  - {label}: «{cell(clip(ev.text, 400))}» — {place(by_id[ev.block_id])}.")
+    return out
+
+
+def _finding_lines(f: Finding, by_id: dict[str, Block]) -> list[str]:
     lines = [
-        f"- **{f.id} · {SEVERITY_RU[f.severity]} · {criteria().name(f.criterion_id)}** ({DEFECT_RU[f.defect_type]}).{status}",
-        f"  - Цитата: «{cell(clip(ev.text, 400))}» — {place(by_id[ev.block_id])}.",
+        f"- **{f.id} · {SEVERITY_RU[f.severity]} · {criteria().name(f.criterion_id)}** ({DEFECT_RU[f.defect_type]}) — "
+        f"{status_short(f)}.",
+        *_evidence_lines(f, by_id),
         f"  - Что не так: {esc(f.explanation)}",
         f"  - Последствие: {esc(f.consequence)}",
     ]
     if f.suggested_rewrite:
         lines.append(f"  - Как исправить: {esc(f.suggested_rewrite)}")
+    lines += _verification_lines(f, by_id)
     return lines
+
+
+def _refuted_line(f: Finding) -> str:
+    why = f" — {esc(f.status_reason)}" if f.status_reason else ""
+    return f"- ~~{f.id}~~ · {criteria().name(f.criterion_id)}: {esc(clip(f.explanation, 200))}{why}"
 
 
 def _per_requirement(doc: SourceDocument, sl: SliceResult, rv: ReviewResult) -> list[str]:
@@ -257,7 +323,9 @@ def _per_requirement(doc: SourceDocument, sl: SliceResult, rv: ReviewResult) -> 
         if review is None or not review.checked:
             out += ["**Не проверено**: модель не вернула результат по этому требованию.", ""]
             continue
-        mine = sorted((findings[i] for i in review.finding_ids), key=lambda f: (SEVERITY_ORDER[f.severity], f.id))
+        all_mine = [findings[i] for i in review.finding_ids]
+        mine = sorted((f for f in all_mine if f.status in OPEN), key=lambda f: (SEVERITY_ORDER[f.severity], f.id))
+        refuted = [f for f in all_mine if f.status == FindingStatus.refuted]
         if mine:
             counts = Counter(f.severity for f in mine)
             parts = [f"{SEVERITY_RU[s].lower()}: {counts[s]}" for s in Severity if counts.get(s)]
@@ -267,6 +335,8 @@ def _per_requirement(doc: SourceDocument, sl: SliceResult, rv: ReviewResult) -> 
             out.append("")
         else:
             out += ["Нарушений не найдено по оцениваемым критериям.", ""]
+        if refuted:
+            out += [f"Опровергнуто проверкой контрпримером: {len(refuted)}.", ""] + [_refuted_line(f) for f in refuted] + [""]
         dropped = rejected.get(req.id, [])
         if dropped:
             out += [f"Отклонено находок без подтверждения в тексте: {len(dropped)} — "
@@ -282,24 +352,165 @@ def _per_requirement(doc: SourceDocument, sl: SliceResult, rv: ReviewResult) -> 
     return out
 
 
-def _summary(doc: SourceDocument, sl: SliceResult | None, rv: ReviewResult | None) -> list[str]:
+LINK_SHORT = {
+    TraceLinkStatus.linked: "есть",
+    TraceLinkStatus.unconfirmed: "не подтверждена цитатой",
+    TraceLinkStatus.missing: "**нет**",
+    TraceLinkStatus.not_applicable: "не нужна",
+    TraceLinkStatus.unchecked: "не проверено",
+}
+CRIT_STATUS_RU = {
+    CriterionStatus.violated: "нарушен",
+    CriterionStatus.no_violation_found: "нарушений не найдено",
+    CriterionStatus.not_assessable: "не оценивается по документу",
+    CriterionStatus.not_applicable: "не применим",
+    CriterionStatus.unchecked: "**не проверен**",
+}
+
+
+def _sentence(text: str | None) -> str:
+    return esc((text or "").strip().rstrip("."))
+
+
+def _req_refs(f: Finding) -> str:
+    ids = f.requirement_ids
+    if not ids:
+        return "вне выделенных требований"
+    return ", ".join(ids[:6]) + (f" и ещё {len(ids) - 6}" if len(ids) > 6 else "")
+
+
+def _set_finding_lines(f: Finding, by_id: dict[str, Block]) -> list[str]:
+    lines = [f"- **{f.id} · {SEVERITY_RU[f.severity]} · {criteria().name(f.criterion_id)}** — {status_short(f)}. "
+             f"Требования: {_req_refs(f)}."]
+    if f.entity:
+        lines.append(f"  - Общая сущность: {_sentence(f.entity)}; общие условия: {_sentence(f.conditions)}.")
+    if f.origin == FindingOrigin.set_trace:
+        lines.append(f"  - {esc(f.explanation)}")
+    else:
+        lines += _evidence_lines(f, by_id)
+        lines.append(f"  - Что не так: {esc(f.explanation)}")
+    if f.missing and f.origin != FindingOrigin.set_trace:
+        lines.append(f"  - Чего нет в документе: {_sentence(f.missing)}. Где искали: {_sentence(f.searched_scope)}.")
+    lines.append(f"  - Последствие: {esc(f.consequence)}")
+    if f.suggested_rewrite:
+        lines.append(f"  - Как исправить: {esc(f.suggested_rewrite)}")
+    lines += _verification_lines(f, by_id)
+    return lines
+
+
+def _set_review(doc: SourceDocument, sl: SliceResult, sr: SetReviewResult) -> list[str]:
+    by_id = {b.id: b for b in doc.blocks}
+    names = ", ".join(c.name for c in criteria().set_assessable)
+    out = [
+        f"Набор проверен целиком по ISO/IEC/IEEE 29148:2018 §5.2.6 и IEEE 830-1998 §4.3: {names}. "
+        "Противоречие принимается, только если обе его стороны подтверждены точными цитатами и названы общая "
+        "сущность и условия. Невыполненное обязательство — только с цитатой, которая его создаёт, и с указанием, "
+        "где искали недостающее.",
+        "",
+    ]
+    if sr.scopes_unchecked:
+        out += ["**Не проверено:** " + "; ".join(esc(s) for s in sr.scopes_unchecked) + ".", ""]
+
+    out += ["| Критерий | Результат | Находки |", "| :--- | :--- | :--- |"]
+    for r in sr.criterion_results:
+        res = CRIT_STATUS_RU[r.status] + (f" — {r.missing_fact}" if r.missing_fact else "")
+        out.append(f"| {criteria().name(r.criterion_id)} | {cell(res)} | {', '.join(r.finding_ids) or '—'} |")
+    out.append("")
+
+    groups = [
+        ("Противоречия", FindingOrigin.set_conflict),
+        ("Невыполненные обязательства", FindingOrigin.set_gap),
+        ("Прочие замечания к набору", FindingOrigin.set_issue),
+        ("Разрывы трассировки", FindingOrigin.set_trace),
+    ]
+    for title, origin in groups:
+        mine = [f for f in sr.findings if f.origin == origin]
+        live = [f for f in mine if f.status in OPEN]
+        refuted = [f for f in mine if f.status == FindingStatus.refuted]
+        out += [f"### {title}", ""]
+        if not live:
+            out += ["Не найдено." if origin != FindingOrigin.set_trace else "Разрывов не найдено.", ""]
+        for f in live:
+            out += _set_finding_lines(f, by_id)
+        if live:
+            out.append("")
+        if refuted:
+            out += [f"Опровергнуто проверкой контрпримером: {len(refuted)}.", ""] + [_refuted_line(f) for f in refuted] + [""]
+
+    if sr.trace:
+        out += [
+            "<details><summary>Трассировка по требованиям: цель → требование → данные или интерфейс → "
+            "критерий приёмки</summary>",
+            "",
+            "| Требование | Цель | Данные или интерфейс | Критерий приёмки |",
+            "| :--- | :--- | :--- | :--- |",
+        ]
+        for row in sr.trace:
+            cells = []
+            for kind in TraceLinkKind:
+                link = next((l for l in row.links if l.kind == kind), None)
+                if link is None:
+                    cells.append("не проверено")
+                    continue
+                text = LINK_SHORT[link.status]
+                if link.evidence is not None:
+                    text += f" ({place(by_id[link.evidence.block_id])})"
+                cells.append(cell(text))
+            out.append(f"| {row.requirement_id} | " + " | ".join(cells) + " |")
+        out += ["", "</details>", ""]
+
+    if sr.comparisons_attempted:
+        out += [f"<details><summary>Что сравнивалось ({len(sr.comparisons_attempted)})</summary>", ""]
+        for c in sr.comparisons_attempted:
+            ids = ", ".join(c.requirement_ids) or "—"
+            out.append(f"- {esc(c.topic)} ({ids})")
+        out += ["", "</details>", ""]
+    if sr.rejected:
+        out += [f"**Отклонено находок уровня набора без подтверждения в тексте: {len(sr.rejected)}.**", ""]
+        for r in sr.rejected[:20]:
+            quotes = " / ".join(f"«{esc(clip(q, 120))}»" for q in r.quotes)
+            out.append(f"- {criteria().name(r.criterion_id)}: {quotes} — {esc(r.reason)}")
+        out.append("")
+    return out
+
+
+def _counts_text(c) -> str:
+    return f"критичных {c.critical}, существенных {c.major}, незначительных {c.minor}"
+
+
+def _summary(doc: SourceDocument, sl: SliceResult | None, rv: ReviewResult | None,
+             sr: SetReviewResult | None = None, vr: VerifyResult | None = None) -> list[str]:
     kinds = Counter(b.kind for b in doc.blocks)
     tables = len({b.table_id for b in doc.blocks if b.table_id})
+    findings = (rv.findings if rv else []) + (sr.findings if sr else [])
+    live = [f for f in findings if f.status in OPEN]
     out = ["| Показатель | Значение |", "| :--- | :--- |"]
     out.append(f"| Требований выделено | {len(sl.requirements) if sl is not None else 'этап не выполнялся'} |")
     if rv is not None:
         checked = sum(1 for r in rv.reviews if r.checked)
-        sev = Counter(f.severity for f in rv.findings)
-        with_defects = len({f.requirement_ids[0] for f in rv.findings})
+        sev = Counter(f.severity for f in live)
+        with_defects = len({i for f in live if f.scope == "requirement" for i in f.requirement_ids})
         out += [
             f"| Требований проверено | {checked} из {len(rv.reviews)} |",
             f"| Требований с нарушениями | {with_defects} |",
-            f"| Нарушений найдено | {len(rv.findings)} (критичных {sev[Severity.critical]}, "
+            f"| Нарушений (открытых) | {len(live)} (критичных {sev[Severity.critical]}, "
             f"существенных {sev[Severity.major]}, незначительных {sev[Severity.minor]}) |",
-            f"| Отклонено находок без подтверждения в тексте | {rv.rejected_findings} |",
+            f"| — по отдельным требованиям | {sum(1 for f in live if f.scope == 'requirement')} |",
+            f"| — по набору целиком | {sum(1 for f in live if f.scope == 'set')} |",
+            f"| Отклонено находок без подтверждения в тексте | {rv.rejected_findings + (len(sr.rejected) if sr else 0)} |",
         ]
     else:
         out.append("| Нарушений найдено | этап не выполнялся |")
+    if vr is not None and vr.selected:
+        oc = vr.outcomes
+        out += [
+            f"| Проверено поиском контрпримера | {len(vr.selected)}: подтверждено {oc.get('confirmed', 0)}, "
+            f"опровергнуто {oc.get('refuted', 0)}, без ответа в документе {oc.get('inconclusive', 0)}, "
+            f"опровержение не принято {oc.get('refutation_rejected', 0)}, не проверено "
+            f"{oc.get('missing', 0) + oc.get('failed', 0)} |",
+            f"| Серьёзность до проверки | {_counts_text(vr.before)} |",
+            f"| Серьёзность после проверки | {_counts_text(vr.after)} |",
+        ]
     out.append(f"| Блоков текста прочитано | {len(doc.blocks)} |")
     for kind in BlockKind:
         if kinds.get(kind):
@@ -311,14 +522,14 @@ def _summary(doc: SourceDocument, sl: SliceResult | None, rv: ReviewResult | Non
     if rv is None:
         out += ["**Критичные дефекты.** Не определялись: проверка требований не выполнялась.", ""]
     else:
-        critical = [f for f in rv.findings if f.severity == Severity.critical]
+        critical = sorted((f for f in live if f.severity == Severity.critical),
+                          key=lambda f: (f.status != FindingStatus.confirmed, f.scope != "set", f.id))
         if critical:
             out += ["**Критичные дефекты** (непроверяемые, противоречивые, неполные формулировки):", ""]
             for f in critical:
-                pending = " — ещё не проверен поиском контрпримера" if _pending(f) else ""
-                out.append(
-                    f"- {f.id} ({', '.join(f.requirement_ids)}, {criteria().name(f.criterion_id)}): {esc(f.explanation)}{pending}"
-                )
+                where = _req_refs(f) if f.requirement_ids else "набор"
+                out.append(f"- {f.id} ({where}, {criteria().name(f.criterion_id)}): {esc(f.explanation)} — "
+                           f"_{status_short(f)}_")
             out.append("")
         else:
             out += ["**Критичных дефектов не найдено.**", ""]
@@ -334,16 +545,18 @@ def _summary(doc: SourceDocument, sl: SliceResult | None, rv: ReviewResult | Non
 
 
 def render_review(doc: SourceDocument, passport: RunPassport, verdict: Verdict, sl: SliceResult | None = None,
-                  rv: ReviewResult | None = None) -> str:
+                  rv: ReviewResult | None = None, sr: SetReviewResult | None = None,
+                  vr: VerifyResult | None = None) -> str:
     out = ["# Отчёт о проверке требований", ""]
     out += [f"## 1. {HEADINGS[0]}", "", *_passport(passport), ""]
     out += [f"## 2. {HEADINGS[1]}", ""]
     out += _slicing(doc, sl) if sl is not None else [NOT_RUN, ""]
     out += [f"## 3. {HEADINGS[2]}", ""]
     out += _per_requirement(doc, sl, rv) if sl is not None and rv is not None else [NOT_RUN, ""]
-    out += [f"## 4. {HEADINGS[3]}", "", NOT_RUN, ""]
+    out += [f"## 4. {HEADINGS[3]}", ""]
+    out += _set_review(doc, sl, sr) if sl is not None and sr is not None else [NOT_RUN, ""]
     out += [f"## 5. {HEADINGS[4]}", ""]
-    out += _summary(doc, sl, rv)
+    out += _summary(doc, sl, rv, sr, vr)
     out += [f"## 6. {HEADINGS[5]}", "", f"**{verdict.decision.value}.**", ""]
     out += [f"- {esc(r)}" for r in verdict.reasons]
     out.append("")

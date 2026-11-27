@@ -9,6 +9,7 @@ quote a slice of the source.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from specflow.models import Block, SourceDocument, Span
@@ -86,6 +87,40 @@ def relocate(doc: SourceDocument, quote: str) -> Span | None:
     if len(found) != 1:
         return None
     return resolve(found[0], quote)
+
+
+DECORATION = re.compile(r"^\s*(?:\|\s*|-\s+)|\s*\|\s*$")  # our own rendering marks: "- " and table pipes
+
+
+def strip_decoration(quote: str) -> str:
+    return DECORATION.sub("", DECORATION.sub("", quote))
+
+
+def locate(doc: SourceDocument, block_id: str | None, quote: str) -> tuple[Span | None, str | None]:
+    """A passage cited as block id + quote: exact inside the cited block, else
+    moved to the one block that holds it (long quotes only). Returns the span
+    or the reason it was not accepted."""
+    by_id = {b.id: b for b in doc.blocks}
+    for q in dict.fromkeys((quote, strip_decoration(quote))):
+        if not norm(q):
+            continue
+        block = by_id.get(block_id or "")
+        if block is not None:
+            hit = resolve(block, q)
+            if hit is not None:
+                return hit, None
+        moved = relocate(doc, q)
+        if moved is not None:
+            return moved, None
+    if not norm(quote):
+        return None, "пустая цитата"
+    if len(norm(quote)) < RELOCATE_MIN_CHARS and any(norm(quote) in norm(b.text) for b in doc.blocks):
+        return None, "короткая цитата не в указанном блоке: место не определяется однозначно"
+    return None, "цитаты нет в документе"
+
+
+def overlaps(a: Span, b: Span) -> bool:
+    return a.block_id == b.block_id and a.start < b.end and b.start < a.end
 
 
 def contains(text: str, fragment: str) -> bool:

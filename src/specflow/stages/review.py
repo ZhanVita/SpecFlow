@@ -27,7 +27,7 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict
 
 from specflow.criteria import criteria
-from specflow.evidence import RELOCATE_MIN_CHARS, norm, relocate, resolve
+from specflow.evidence import RELOCATE_MIN_CHARS, norm, relocate, resolve, strip_decoration
 from specflow.llm.scheduler import Scheduler
 from specflow.llm.structured import FatalModelError, StageError, structured
 from specflow.models import (
@@ -220,15 +220,12 @@ class Ground:
     reason: str | None = None
 
 
-DECORATION = re.compile(r"^\s*(?:\|\s*|-\s+)|\s*\|\s*$")
-
-
 def ground(doc: SourceDocument, req: Requirement, quote: str) -> Ground:
     """Locate a finding's quote; a quote framed with our own rendering marks
     (the "- " of a list item, the pipes around a table row) is tried without
     them. The rest must still match exactly."""
     first = _ground(doc, req, quote)
-    bare = DECORATION.sub("", DECORATION.sub("", quote))
+    bare = strip_decoration(quote)
     if first.span is not None or bare == quote or not bare.strip():
         return first
     return _ground(doc, req, bare)

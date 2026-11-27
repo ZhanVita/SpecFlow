@@ -1,7 +1,7 @@
 """The verdict, in code, from findings and coverage (ARCHITECTURE §6).
 
-What later stages provide (set review, verification, answered questions)
-arrives as inputs, so all four states are testable now.
+What other stages provide (set review, verification, answered questions)
+arrives as inputs, so all four states are testable without a model.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ class Coverage:
     undecided_blocks: list[str] = field(default_factory=list)  # slice gave no decision (failed window)
     degraded_stages: list[str] = field(default_factory=list)
     high_priority_open_questions: int = 0
+    unverifiable_findings: list[str] = field(default_factory=list)  # selected, but the verifier did not answer
 
 
 def is_confirmed_critical(f: Finding) -> bool:
@@ -43,10 +44,10 @@ def decide(findings: list[Finding], coverage: Coverage) -> Verdict:
     gaps: list[str] = []
     if coverage.unchecked_requirements:
         gaps.append(f"Не проверены требования: {', '.join(coverage.unchecked_requirements)}.")
-    if not coverage.set_review_done:
-        gaps.append("Набор требований целиком не проверен: проверка набора в этой версии агента ещё не подключена.")
     if coverage.unchecked_set_scopes:
-        gaps.append(f"Не проверены области набора: {', '.join(coverage.unchecked_set_scopes)}.")
+        gaps.append(f"Набор требований проверен не целиком. Не проверено: {'; '.join(coverage.unchecked_set_scopes)}.")
+    elif not coverage.set_review_done:
+        gaps.append("Набор требований целиком не проверен: проверка набора не выполнена.")
     if coverage.undecided_blocks:
         shown = ", ".join(coverage.undecided_blocks[:8]) + ("…" if len(coverage.undecided_blocks) > 8 else "")
         gaps.append(f"Нарезка не дала решения по блокам: {len(coverage.undecided_blocks)} ({shown}).")
@@ -57,6 +58,10 @@ def decide(findings: list[Finding], coverage: Coverage) -> Verdict:
         shown = ", ".join(f.id for f in unverified[:8]) + ("…" if len(unverified) > 8 else "")
         gaps.append(f"Критичные дефекты ещё не проверены поиском контрпримера: {len(unverified)} ({shown}).")
     notes = ["Этапы выполнены не полностью: " + "; ".join(coverage.degraded_stages) + "."] if coverage.degraded_stages else []
+    if coverage.unverifiable_findings:
+        shown = ", ".join(coverage.unverifiable_findings[:8]) + ("…" if len(coverage.unverifiable_findings) > 8 else "")
+        notes.insert(0, f"Проверка контрпримером не выполнена для находок: {len(coverage.unverifiable_findings)} "
+                        f"({shown}); без неё вывод «можно начинать» невозможен.")
 
     fix = fix_first(open_findings)
     if gaps:
@@ -70,7 +75,7 @@ def decide(findings: list[Finding], coverage: Coverage) -> Verdict:
             fix_first=fix,
         )
     majors = [f for f in open_findings if f.severity == Severity.major]
-    if majors or coverage.high_priority_open_questions:
+    if majors or coverage.high_priority_open_questions or coverage.unverifiable_findings:
         why = []
         if majors:
             why.append(f"Существенных дефектов: {len(majors)}.")
@@ -87,11 +92,14 @@ def decide(findings: list[Finding], coverage: Coverage) -> Verdict:
 def fix_first(findings: list[Finding], limit: int = 5) -> list[str]:
     ranked = sorted(
         (f for f in findings if f.severity in (Severity.critical, Severity.major)),
-        key=lambda f: (SEVERITY_ORDER[f.severity], f.id),
+        key=lambda f: (SEVERITY_ORDER[f.severity], f.status != FindingStatus.confirmed, f.scope != "set", f.id),
     )
     out = []
     for f in ranked[:limit]:
-        where = ", ".join(f.requirement_ids) or "набор"
+        ids = f.requirement_ids
+        where = ", ".join(ids[:3]) + (f" и ещё {len(ids) - 3}" if len(ids) > 3 else "") if ids else "набор"
+        if f.scope == "set":
+            where = f"{f.id}, {where}"
         out.append(f"{where} — {criteria().name(f.criterion_id)}: {f.explanation}")
     return out
 

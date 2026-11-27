@@ -156,6 +156,9 @@ class RunPassport(Strict):
     input_tokens: int = 0
     output_tokens: int = 0
     rejected_findings: int = 0
+    verified_findings: int = 0  # sent to the verifier
+    refuted_findings: int = 0
+    unverified_findings: int = 0
     degraded_stages: list[str] = Field(default_factory=list)
     limit_notes: list[str] = Field(default_factory=list)  # budget or time limit grown to fit the plan
     exit_code: int
@@ -290,6 +293,32 @@ class FindingStatus(StrEnum):
     rejected = "rejected"  # failed the evidence gate
 
 
+class VerifyOutcome(StrEnum):
+    confirmed = "confirmed"
+    refuted = "refuted"
+    inconclusive = "inconclusive"
+    refutation_rejected = "refutation_rejected"  # a refutation whose quote failed the evidence gate
+    missing = "missing"  # the verifier gave no verdict for this finding
+    failed = "failed"  # the verifier call failed
+
+
+class Verification(Strict):
+    """What the verifier said about a finding. Kept apart from `status`."""
+
+    outcome: VerifyOutcome
+    reason: str | None = None
+    passage: Span | None = None  # the counter-passage (refuted) or the supporting one (confirmed)
+    two_sided: bool = False  # a contradiction with both sides grounded
+
+
+class FindingOrigin(StrEnum):
+    review = "review"
+    set_conflict = "set_conflict"
+    set_gap = "set_gap"
+    set_trace = "set_trace"
+    set_issue = "set_issue"
+
+
 class Finding(Strict):
     id: str
     scope: str  # "requirement" | "set"
@@ -302,11 +331,21 @@ class Finding(Strict):
     impact: Impact
     severity: Severity
     suggested_rewrite: str | None = None
-    origin: str = "review"
+    origin: FindingOrigin = FindingOrigin.review
     status: FindingStatus
     status_reason: str | None = None
     cross_place: bool = False  # the evidence lies outside the requirement's own text
     verify_reasons: list[str] = Field(default_factory=list)  # why step "verify" must look at it
+    verification: Verification | None = None
+    entity: str | None = None  # set conflict: the shared entity
+    conditions: str | None = None  # set conflict: the shared conditions
+    missing: str | None = None  # set gap: what the document never provides
+    searched_scope: str | None = None  # set gap: where it was looked for
+
+    @property
+    def claims_contradiction(self) -> bool:
+        return (self.origin == FindingOrigin.set_conflict or self.defect_type == DefectType.contradiction
+                or self.impact.contradicts_other_text)
 
 
 class CriterionStatus(StrEnum):
@@ -361,5 +400,78 @@ class ReviewResult(Strict):
     findings: list[Finding]
     rejected: list[RejectedFinding] = Field(default_factory=list)
     rejected_findings: int = 0
+    batches: int = 0
+    degraded: list[str] = Field(default_factory=list)
+
+
+class TraceLinkKind(StrEnum):
+    goal = "goal"
+    data_or_interface = "data_or_interface"
+    acceptance = "acceptance"
+
+
+class TraceLinkStatus(StrEnum):
+    linked = "linked"  # the model named the passage and it passed the evidence gate
+    unconfirmed = "unconfirmed"  # the model named a passage that failed the gate
+    missing = "missing"  # broken link
+    not_applicable = "not_applicable"
+    unchecked = "unchecked"  # no trace row came back
+
+
+class TraceLink(Strict):
+    kind: TraceLinkKind
+    status: TraceLinkStatus
+    evidence: Span | None = None
+    note: str | None = None
+
+
+class TraceRow(Strict):
+    requirement_id: str
+    links: list[TraceLink]
+
+
+class Comparison(Strict):
+    topic: str
+    requirement_ids: list[str]
+
+
+class SetCriterionResult(Strict):
+    criterion_id: str
+    status: CriterionStatus
+    finding_ids: list[str] = Field(default_factory=list)
+    missing_fact: str | None = None
+
+
+class RejectedSetFinding(Strict):
+    kind: str  # conflict, gap, trace, issue
+    criterion_id: str
+    quotes: list[str]
+    reason: str
+
+
+class SetReviewResult(Strict):
+    done: bool  # every set scope came back from the model
+    findings: list[Finding]
+    criterion_results: list[SetCriterionResult] = Field(default_factory=list)
+    trace: list[TraceRow] = Field(default_factory=list)
+    comparisons_attempted: list[Comparison] = Field(default_factory=list)
+    scopes_unchecked: list[str] = Field(default_factory=list)
+    rejected: list[RejectedSetFinding] = Field(default_factory=list)
+    groups: int = 0
+    degraded: list[str] = Field(default_factory=list)
+
+
+class SeverityCounts(Strict):
+    critical: int = 0
+    major: int = 0
+    minor: int = 0
+
+
+class VerifyResult(Strict):
+    done: bool  # every selected finding got a call that answered
+    selected: list[str] = Field(default_factory=list)
+    outcomes: dict[str, int] = Field(default_factory=dict)  # report-side only; never sent to a model
+    before: SeverityCounts = Field(default_factory=SeverityCounts)  # open findings, before verification
+    after: SeverityCounts = Field(default_factory=SeverityCounts)
     batches: int = 0
     degraded: list[str] = Field(default_factory=list)
