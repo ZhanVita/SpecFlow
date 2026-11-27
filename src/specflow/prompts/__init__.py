@@ -16,3 +16,21 @@ def bundle_sha256() -> str:
             digest.update(b"\0")
             digest.update(entry.read_bytes())
     return digest.hexdigest()
+
+
+def load(name: str) -> dict[str, str]:
+    """A prompt file split into its `## section` parts."""
+    text = resources.files(__name__).joinpath(f"{name}.md").read_text(encoding="utf-8")
+    sections: dict[str, str] = {}
+    current: str | None = None
+    lines: list[str] = []
+    for line in text.splitlines():
+        if line.startswith("## "):
+            if current is not None:
+                sections[current] = "\n".join(lines).strip()
+            current, lines = line[3:].strip(), []
+        else:
+            lines.append(line)
+    if current is not None:
+        sections[current] = "\n".join(lines).strip()
+    return sections

@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -22,7 +22,17 @@ from specflow.llm.port import Backend
 from specflow.llm.scheduler import Scheduler, SchedulerConfig
 from specflow.llm.select import BackendChoice, build, choose, fallback_chain
 from specflow.llm.structured import FatalModelError
-from specflow.models import Diagnostic, RunPassport, SourceDocument, StageCall, Verdict, VerdictDecision
+from specflow.models import (
+    Diagnostic,
+    DispositionStatus,
+    RunPassport,
+    SliceResult,
+    SourceDocument,
+    StageCall,
+    Verdict,
+    VerdictDecision,
+)
+from specflow.stages.slice import markers, run_slice
 from specflow.prompts import bundle_sha256
 from specflow.report.render import PassportFacts, render_diagnostic, write_atomic
 from specflow.report.review import render_review
@@ -100,6 +110,7 @@ def _passport(doc: SourceDocument, ctx: RunContext, started: datetime, exit_code
         unavailable_models=list(ctx.scheduler.unavailable),
         served_by=[StageCall(stage=s, models=sorted(m)) for s, m in sorted(totals.models.items())],
         prompt_bundle_sha256=bundle_sha256(),
+        criteria_version=f"markers v{markers().version}",
         attempts=totals.attempts,
         cache_hits=totals.cache_hits,
         input_tokens=totals.input_tokens,
@@ -109,16 +120,27 @@ def _passport(doc: SourceDocument, ctx: RunContext, started: datetime, exit_code
     )
 
 
-async def _review(doc: SourceDocument, ctx: RunContext) -> tuple[Verdict, list[str]]:
-    """The model stages. None is connected yet, so the verdict is 'insufficient'."""
-    degraded: list[str] = []
-    verdict = Verdict(
-        decision=VerdictDecision.insufficient,
-        reasons=[
-            "Требования не выделены и не проверены: этапы нарезки и проверки в этой версии агента ещё не подключены.",
-        ],
-    )
-    return verdict, degraded
+@dataclass
+class RunState:
+    """Everything the stages produced; the sequential engine's state."""
+
+    slice: SliceResult | None = None
+    verdict: Verdict | None = None
+    degraded: list[str] = field(default_factory=list)
+
+
+async def _review(doc: SourceDocument, ctx: RunContext) -> RunState:
+    state = RunState()
+    state.slice = await run_slice(doc, ctx.scheduler)
+    state.degraded += state.slice.degraded
+    reasons = ["Требования не проверены: этап проверки требований в этой версии агента ещё не подключён."]
+    if state.slice.degraded:
+        reasons.append("Нарезка выполнена не полностью: " + "; ".join(state.slice.degraded))
+    uncertain = sum(1 for d in state.slice.dispositions if d.status == DispositionStatus.uncertain)
+    if uncertain:
+        reasons.append(f"Блоков с неясным статусом: {uncertain}; их нужно разобрать вручную.")
+    state.verdict = Verdict(decision=VerdictDecision.insufficient, reasons=reasons)
+    return state
 
 
 def json_path(output_path: Path) -> Path:
@@ -153,15 +175,17 @@ def run(input_path: Path, output_path: Path, settings: Settings, backend: Backen
             await ctx.backend.aclose()
 
     try:
-        verdict, degraded = asyncio.run(go())
+        state = asyncio.run(go())
     except FatalModelError as exc:
         return RunOutcome(EXIT_CONFIG, None, config_error=f"{exc.stage}: {exc.detail}")
-    exit_code = EXIT_INCOMPLETE if verdict.decision == VerdictDecision.insufficient else EXIT_OK
-    passport = _passport(result, ctx, started, exit_code, degraded)
-    write_atomic(output_path, render_review(result, passport, verdict))
+    assert state.verdict is not None
+    exit_code = EXIT_INCOMPLETE if state.verdict.decision == VerdictDecision.insufficient else EXIT_OK
+    passport = _passport(result, ctx, started, exit_code, state.degraded + ctx.scheduler.budget_notes)
+    write_atomic(output_path, render_review(result, passport, state.verdict, state.slice))
     report_json = {
         "passport": passport.model_dump(mode="json"),
-        "verdict": verdict.model_dump(mode="json"),
+        "verdict": state.verdict.model_dump(mode="json"),
+        "slice": state.slice.model_dump(mode="json") if state.slice else None,
         "document": {"blocks": len(result.blocks), "pages": len(result.pages)},
     }
     write_atomic(json_path(output_path), json.dumps(report_json, ensure_ascii=False, indent=2))

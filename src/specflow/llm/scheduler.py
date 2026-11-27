@@ -94,6 +94,7 @@ class Scheduler:
         self.model = backend.model
         self.fallbacks = [m for m in fallbacks if m != backend.model]
         self.unavailable: list[str] = []
+        self.budget_notes: list[str] = []
         self.prompted_json = not backend.capabilities.native_schema  # sticky once a provider rejects a schema
         self._clock = clock
         self._sleep = sleep
@@ -119,6 +120,23 @@ class Scheduler:
         self._used += 1
         if stage in self.config.reserved:
             self._used_by_reserved[stage] = self._used_by_reserved.get(stage, 0) + 1
+
+    def ensure_capacity(self, attempts: int, *, stage: str) -> None:
+        """Grow the run budget so a stage's planned calls fit beside the reserve.
+
+        The budget is a guard against runaway retries, not a cap on document
+        size: a longer document plans more calls and gets the room for them.
+        The growth is recorded for the passport.
+        """
+        reserved_left = sum(
+            max(0, n - self._used_by_reserved.get(s, 0)) for s, n in self.config.reserved.items() if s != stage
+        )
+        free = self.config.max_attempts - self._used - reserved_left
+        # Leave room for one retry or repair per planned call as well.
+        needed = attempts * 2
+        if free < needed:
+            self.config.max_attempts += needed - free
+            self.budget_notes.append(f"{stage}: бюджет обращений увеличен до {self.config.max_attempts}")
 
     def remaining_s(self) -> float:
         return self._deadline - self._clock()

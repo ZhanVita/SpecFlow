@@ -9,7 +9,17 @@ from __future__ import annotations
 from collections import Counter
 from datetime import datetime
 
-from specflow.models import BlockKind, RunPassport, SourceDocument, Verdict
+from specflow.models import (
+    Block,
+    BlockKind,
+    DispositionStatus,
+    RequirementKind,
+    RequirementOrigin,
+    RunPassport,
+    SliceResult,
+    SourceDocument,
+    Verdict,
+)
 from specflow.report.render import FORMAT_NAMES, ISSUE_NAMES, KIND_NAMES, _when, cell
 
 HEADINGS = (
@@ -22,6 +32,115 @@ HEADINGS = (
 )
 
 NOT_RUN = "_Этап не выполнялся: в этой версии агента он ещё не подключён._"
+
+KIND_RU = {
+    RequirementKind.functional: "функциональное",
+    RequirementKind.non_functional: "нефункциональное",
+    RequirementKind.data: "данные",
+    RequirementKind.interface: "интерфейс",
+    RequirementKind.business_rule: "бизнес-правило",
+    RequirementKind.acceptance: "критерий приёмки",
+    RequirementKind.constraint: "ограничение",
+    RequirementKind.other: "прочее",
+}
+STATUS_RU = {
+    DispositionStatus.normative: "нормативный",
+    DispositionStatus.supporting: "поясняющий",
+    DispositionStatus.non_requirement: "не требование",
+    DispositionStatus.uncertain: "неясно",
+}
+
+
+def place(block: Block) -> str:
+    parts = []
+    if block.section_path:
+        parts.append(" › ".join(block.section_path[-2:]))
+    lines = f"строки {block.line_start}–{block.line_end}" if block.line_end != block.line_start else f"строка {block.line_start}"
+    if block.page:
+        if block.page_end and block.page_end != block.page:
+            parts.append(f"стр. {block.page}–{block.page_end}, {lines}")
+        else:
+            parts.append(f"стр. {block.page}, {lines}")
+    else:
+        parts.append(lines)
+    return ", ".join(parts)
+
+
+def clip(text: str, limit: int = 300) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def _slicing(doc: SourceDocument, sl: SliceResult) -> list[str]:
+    by_id = {b.id: b for b in doc.blocks}
+    counts = {s: 0 for s in DispositionStatus}
+    for d in sl.dispositions:
+        counts[d.status] += 1
+    covered = sum(1 for r in sl.requirements if r.origin == RequirementOrigin.coverage)
+    out = [
+        f"Выделено требований: **{len(sl.requirements)}**"
+        + (f" (из них {covered} — целым блоком по правилу покрытия, отмечены †)" if covered else "")
+        + f". Блоков текста: {len(sl.dispositions)} — нормативных {counts[DispositionStatus.normative]}, "
+        f"поясняющих {counts[DispositionStatus.supporting]}, не требований {counts[DispositionStatus.non_requirement]}, "
+        f"неясных {counts[DispositionStatus.uncertain]}. Окон нарезки: {sl.windows}.",
+        "",
+        "Идентификатор в отчёте присваивает агент по порядку текста; идентификатор в документе указан, только если он "
+        "дословно есть в тексте требования или в заголовке его раздела. Цитата — точный фрагмент документа.",
+        "",
+    ]
+    if sl.requirements:
+        out += [
+            "| В отчёте | В документе | Вид | Краткая формулировка | Цитата | Место |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- |",
+        ]
+        for r in sl.requirements:
+            span = r.spans[0]
+            mark = " †" if r.origin == RequirementOrigin.coverage else ""
+            out.append(
+                f"| {r.id}{mark} | {cell(r.source_id or '—')} | {KIND_RU[r.kind]} | {cell(r.summary)} | "
+                f"{cell('«' + clip(span.text) + '»')} | {cell(place(by_id[span.block_id]))} |"
+            )
+        out.append("")
+    else:
+        out += ["Требований не выделено.", ""]
+
+    uncertain = [d for d in sl.dispositions if d.status == DispositionStatus.uncertain]
+    if uncertain:
+        out += [
+            "**Блоки, по которым нужно решение человека.** Модель не признала их требованиями или не дала решения, "
+            "но в них есть признаки обязательности; в проверку они не вошли.",
+            "",
+            "| Блок | Место | Текст | Причина |",
+            "| :--- | :--- | :--- | :--- |",
+        ]
+        for d in uncertain:
+            b = by_id[d.block_id]
+            out.append(f"| {d.block_id} | {cell(place(b))} | {cell(clip(b.text, 160))} | {cell(d.reason)} |")
+        out.append("")
+    if sl.rejected_quotes:
+        out += [f"**Отклонённые цитаты: {len(sl.rejected_quotes)}.** Модель привела текст, которого нет в указанном "
+                "блоке; такие требования взяты целым блоком.", ""]
+        for q in sl.rejected_quotes[:20]:
+            out.append(f"- {q.block_id}: «{cell(clip(q.quote, 120))}» — {q.reason}")
+        out.append("")
+    if sl.dropped_source_ids:
+        out += [f"Отброшено идентификаторов, которых нет в тексте документа: {sl.dropped_source_ids}.", ""]
+
+    dismissed = [d for d in sl.dispositions
+                 if d.status in (DispositionStatus.supporting, DispositionStatus.non_requirement)
+                 and by_id[d.block_id].kind != BlockKind.heading]
+    if dismissed:
+        out += [
+            f"<details><summary>Блоки, которые агент не считает требованиями ({len(dismissed)})</summary>",
+            "",
+            "| Блок | Статус | Место | Текст | Причина |",
+            "| :--- | :--- | :--- | :--- | :--- |",
+        ]
+        for d in dismissed:
+            b = by_id[d.block_id]
+            out.append(f"| {d.block_id} | {STATUS_RU[d.status]} | {cell(place(b))} | {cell(clip(b.text, 160) or '(пусто)')} | {cell(d.reason)} |")
+        out += ["", "</details>", ""]
+    return out
 
 
 def _passport(p: RunPassport) -> list[str]:
@@ -58,14 +177,15 @@ def _passport(p: RunPassport) -> list[str]:
     return out
 
 
-def render_review(doc: SourceDocument, passport: RunPassport, verdict: Verdict) -> str:
+def render_review(doc: SourceDocument, passport: RunPassport, verdict: Verdict, sl: SliceResult | None = None) -> str:
     kinds = Counter(b.kind for b in doc.blocks)
     tables = len({b.table_id for b in doc.blocks if b.table_id})
     out = ["# Отчёт о проверке требований", ""]
 
     out += [f"## 1. {HEADINGS[0]}", "", *_passport(passport), ""]
 
-    out += [f"## 2. {HEADINGS[1]}", "", NOT_RUN, ""]
+    out += [f"## 2. {HEADINGS[1]}", ""]
+    out += _slicing(doc, sl) if sl is not None else [NOT_RUN, ""]
     out += [f"## 3. {HEADINGS[2]}", "", NOT_RUN, ""]
     out += [f"## 4. {HEADINGS[3]}", "", NOT_RUN, ""]
 
@@ -73,7 +193,7 @@ def render_review(doc: SourceDocument, passport: RunPassport, verdict: Verdict) 
     out += [
         "| Показатель | Значение |",
         "| :--- | :--- |",
-        "| Требований выделено | этап не выполнялся |",
+        f"| Требований выделено | {len(sl.requirements) if sl is not None else 'этап не выполнялся'} |",
         "| Нарушений найдено | этап не выполнялся |",
         f"| Блоков текста прочитано | {len(doc.blocks)} |",
     ]

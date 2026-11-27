@@ -1,0 +1,38 @@
+# Normative markers for the slice backstop (DECISIONS D9).
+# A block the model dismissed as supporting or non-requirement is re-flagged
+# when it carries one of these. Generic language only: no term, id or value
+# from any document the agent is evaluated on belongs here.
+version: 1
+
+modal:
+  # Whole-word, case-insensitive regular expressions.
+  - 'должн\w*'
+  - 'обязан(?:а|о|ы)?'
+  - 'обязательн\w*'
+  - 'необходимо'
+  - 'требуется'
+  - 'следует'
+  - 'нельзя'
+  - 'запрещ\w*'
+  - 'не допуска\w*'
+  - 'допуска\w*'
+  - 'разреша\w*'
+  - 'вправе'
+  - 'может'
+  - 'могут'
+  - 'shall'
+  - 'must'
+  - 'should'
+  - 'required'
+  - 'is not allowed'
+  - 'may not'
+
+identifier:
+  # A requirement-style identifier: letters, an optional separator, a number.
+  - '[A-ZА-ЯЁ]{1,6}[-_.]?\d{1,4}(?:\.\d{1,3})*'
+
+numeric_limit:
+  # A number with a comparator or a unit. A bare number is not a limit.
+  - '(?:не более|не менее|не позднее|не ранее|не чаще|не реже|не выше|не ниже|свыше|менее|более|от|до|в течение|at least|at most|up to|no more than|no less than|within|under|over)\s+\d'
+  - '[≤≥<>]\s*\d'
+  - '\d[\d\s.,]*\s*(?:%|мс|ms|сек\w*|секунд\w*|seconds?|s\b|мин\w*|minutes?|час\w*|hours?|дн\w*|дня|день|days?|недел\w*|weeks?|месяц\w*|months?|лет|год\w*|years?|раз\w*|times|попыт\w*|attempts?|символ\w*|знак\w*|characters?|байт\w*|bytes?|кб|мб|гб|kb|mb|gb|rps|rpm|tps)'

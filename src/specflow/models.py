@@ -171,3 +171,69 @@ class Verdict(Strict):
     decision: VerdictDecision
     reasons: list[str]
     fix_first: list[str] = Field(default_factory=list)
+
+
+class Span(Strict):
+    """A slice of one block's text. `text` is always cut from the source."""
+
+    block_id: str
+    start: int
+    end: int
+    text: str
+
+
+class RequirementKind(StrEnum):
+    functional = "functional"
+    non_functional = "non_functional"
+    data = "data"
+    interface = "interface"
+    business_rule = "business_rule"
+    acceptance = "acceptance"
+    constraint = "constraint"
+    other = "other"
+
+
+class RequirementOrigin(StrEnum):
+    model = "model"  # a statement the slice model proposed and code accepted
+    coverage = "coverage"  # code made it: a normative block had no accepted statement
+
+
+class Requirement(Strict):
+    id: str  # report id, assigned by code in source order
+    source_id: str | None = None  # the document's own identifier, verified in the text
+    kind: RequirementKind
+    spans: list[Span]
+    summary: str
+    section_path: list[str] = Field(default_factory=list)
+    origin: RequirementOrigin = RequirementOrigin.model
+
+
+class DispositionStatus(StrEnum):
+    normative = "normative"
+    supporting = "supporting"
+    non_requirement = "non_requirement"
+    uncertain = "uncertain"  # set by code only: re-flagged, or no decision from the model
+
+
+class Disposition(Strict):
+    block_id: str
+    status: DispositionStatus
+    reason: str
+    by_code: bool = False
+    reflagged: bool = False  # dismissed by the model, but carries normative markers
+
+
+class RejectedQuote(Strict):
+    block_id: str
+    quote: str
+    reason: str
+
+
+class SliceResult(Strict):
+    requirements: list[Requirement]
+    dispositions: list[Disposition]
+    rejected_quotes: list[RejectedQuote] = Field(default_factory=list)
+    dropped_source_ids: int = 0
+    relocated_quotes: int = 0
+    windows: int = 0
+    degraded: list[str] = Field(default_factory=list)
