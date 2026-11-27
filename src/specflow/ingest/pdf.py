@@ -33,7 +33,7 @@ from specflow.models import (
 
 MONO_HINTS = ("mono", "courier", "consol", "menlo", "code", "fixed")
 ORDERED_MARKER = re.compile(r"^\(?\d{1,3}[.)]\s")
-TEXT_BULLET = re.compile(r"^[•◦▪‣●○■□–—-]\s+")
+TEXT_BULLET = re.compile(r"^(?:[•◦▪‣●○■□–—-]\s+|[-]\s*)")  # incl. Symbol/Wingdings private-use glyphs
 PAGE_NUMBER = re.compile(r"^(?:(?:стр\.?|страница|page)\s*)?\d{1,4}(?:\s*(?:/|из|of)\s*\d{1,4})?$", re.I)
 FURNITURE_BAND = 0.06  # share of page height at the top and bottom
 BULLET_MAX_SIZE = 8.0  # points; a bullet drawn as a small filled shape
@@ -59,12 +59,14 @@ class Line:
     top: float
     bottom: float
     x0: float
+    x1: float
     text: str
     size: float
     bold: bool
     mono: bool
     bullet: bool
     page_height: float
+    page_width: float
     furniture: bool = False
 
 
@@ -154,7 +156,9 @@ def _page_items(page, number: int, table_counter: list[int]) -> tuple[PageItems,
         status = PageStatus.image_only if images else PageStatus.blank
         return PageItems(number), PageInfo(number=number, status=status, images=images)
 
-    tables = page.find_tables()
+    # A one-column "table" is a shaded or framed box (code, a callout), not a
+    # table: its text is read as ordinary lines.
+    tables = [t for t in page.find_tables() if max((len(r) for r in t.extract()), default=0) > 1]
     boxes = [t.bbox for t in tables]
     text_page = page.filter(lambda o: o.get("object_type") != "char" or not any(_inside(o, b) for b in boxes)) if boxes else page
 
@@ -191,12 +195,14 @@ def _page_items(page, number: int, table_counter: list[int]) -> tuple[PageItems,
                 top=ln["top"],
                 bottom=ln["bottom"],
                 x0=ln["x0"],
+                x1=ln["x1"],
                 text=text,
                 size=size,
                 bold=all(_is_bold(c["fontname"]) for c in lchars),
                 mono=all(_is_mono(c["fontname"]) for c in lchars),
                 bullet=bullet,
                 page_height=float(page.height),
+                page_width=float(page.width),
             )
         )
 
@@ -220,7 +226,15 @@ def _page_items(page, number: int, table_counter: list[int]) -> tuple[PageItems,
     return PageItems(number, items), info
 
 
-def _mark_furniture(pages: list[PageItems]) -> int:
+def _mark_furniture(pages: list[PageItems]) -> list[str]:
+    """Remove running headers, footers and page numbers; return what was removed.
+
+    A line is furniture only when it sits in the top or bottom band, is set
+    smaller than the body text, and either repeats on two or more pages (digits
+    ignored) or is a bare page number. Body-size text is never removed, so a
+    heading or a short line at the top of a page survives.
+    """
+
     def key(text: str) -> str:
         return re.sub(r"\d+", "#", text.strip().lower())
 
@@ -228,17 +242,20 @@ def _mark_furniture(pages: list[PageItems]) -> int:
         h = line.page_height
         return line.top < h * FURNITURE_BAND or line.bottom > h * (1 - FURNITURE_BAND)
 
-    band_lines = [it for p in pages for it in p.items if isinstance(it, Line) and in_band(it)]
+    body = _body_size(pages)
+    band_lines = [
+        it for p in pages for it in p.items if isinstance(it, Line) and in_band(it) and it.size < body - 0.5
+    ]
     pages_per_key: dict[str, set[int]] = {}
     for line in band_lines:
         pages_per_key.setdefault(key(line.text), set()).add(line.page)
 
-    removed = 0
+    removed: list[str] = []
     for line in band_lines:
         repeated = len(pages) > 1 and len(pages_per_key[key(line.text)]) >= 2
         if repeated or PAGE_NUMBER.match(line.text.strip()):
             line.furniture = True
-            removed += 1
+            removed.append(line.text)
     for p in pages:
         p.items = [it for it in p.items if not (isinstance(it, Line) and it.furniture)]
     return removed
@@ -262,6 +279,47 @@ def _body_x0(pages: list[PageItems], body: float) -> float:
     return float(weights.most_common(1)[0][0]) if weights else 0.0
 
 
+def _line_pitch(pages: list[PageItems]) -> dict[float, float]:
+    """The baseline-to-baseline distance of wrapped lines, per font size.
+
+    Taken as the smallest distance that recurs between consecutive lines of the
+    same size, so 1.5 or double spacing is measured, not assumed.
+    """
+    diffs: dict[float, Counter[float]] = {}
+    for p in pages:
+        lines = [it for it in p.items if isinstance(it, Line)]
+        for a, b in zip(lines, lines[1:]):
+            if a.size != b.size:
+                continue
+            d = round((b.top - a.top) * 2) / 2
+            if 0.9 * a.size <= d <= 2.6 * a.size:
+                diffs.setdefault(a.size, Counter())[d] += 1
+    pitch: dict[float, float] = {}
+    for size, counter in diffs.items():
+        recurring = sorted(d for d, n in counter.items() if n >= 2)
+        if recurring:
+            pitch[size] = recurring[0]
+    return pitch
+
+
+def _body_right(pages: list[PageItems], body: float, body_x0: float) -> float:
+    """The right edge of the text column.
+
+    The longest lines give it when the document has wrapped paragraphs; a
+    mirror of the left margin gives it when every line is short.
+    """
+    lines = [it for p in pages for it in p.items if isinstance(it, Line) and not it.mono and abs(it.size - body) <= 0.6]
+    if not lines:
+        return 0.0
+    ends = sorted(it.x1 for it in lines)
+    mirrored = lines[0].page_width - body_x0
+    return max(ends[int(len(ends) * 0.9)], mirrored)
+
+
+SENTENCE_END = re.compile(r"[.!?:;»\")]$")
+SENTENCE_START = re.compile(r"^[\"«(]?[A-ZА-ЯЁ0-9]")
+
+
 @dataclass
 class _Open:
     kind: BlockKind
@@ -281,6 +339,18 @@ def _group(pages: list[PageItems]) -> list[RawBlock]:
     )
     bold_level = len(heading_sizes) + 1
     body_x0 = _body_x0(pages, body)
+    body_right = _body_right(pages, body, body_x0)
+    pitch = _line_pitch(pages)
+
+    def paragraph_break(prev: Line, line: Line) -> bool:
+        if prev.page == line.page:  # across a page break there is no gap to measure
+            step = pitch.get(prev.size, prev.size * 1.2)
+            if line.top - prev.top > step * 1.4:
+                return True
+        # A line that stops well short of the right edge and ends a sentence
+        # closes its paragraph even without extra spacing.
+        short = body_right > body_x0 and prev.x1 < body_right - 0.15 * (body_right - body_x0)
+        return short and bool(SENTENCE_END.search(prev.text)) and bool(SENTENCE_START.match(line.text))
 
     def starts_item(line: Line) -> bool:
         # A number at the start of a line is a list marker only when the line
@@ -375,10 +445,8 @@ def _group(pages: list[PageItems]) -> list[RawBlock]:
             if not new_block:
                 assert prev_line is not None and current is not None
                 same_page = prev_line.page == line.page
-                gap = line.top - prev_line.top if same_page else 0.0
-                limit = max(prev_line.size, line.size) * 1.5
                 new_block = (
-                    (same_page and gap > limit)
+                    paragraph_break(prev_line, line)
                     # across a page break there is no gap to measure
                     or (not same_page and bold_heading(line) and not prev_line.bold)
                     or item_start
@@ -386,8 +454,8 @@ def _group(pages: list[PageItems]) -> list[RawBlock]:
                     or current.kind == BlockKind.heading
                     or line.mono != prev_line.mono
                     or abs(line.size - prev_line.size) > 0.6
-                    or line.x0 < prev_line.x0 - 3
-                    or (line.x0 > prev_line.x0 + 3 and current.kind != BlockKind.list_item)
+                    or (current.kind != BlockKind.code and line.x0 < prev_line.x0 - 3)
+                    or (line.x0 > prev_line.x0 + 3 and current.kind not in (BlockKind.list_item, BlockKind.code))
                 )
 
             if new_block:
@@ -457,10 +525,12 @@ def parse_pdf(data: bytes, max_pages: int) -> PdfResult:
 
     removed = _mark_furniture(pages)
     if removed:
+        distinct = list(dict.fromkeys(re.sub(r"\d+", "#", t) for t in removed))
+        sample = "; ".join(f"«{t[:60]}»" for t in distinct[:4])
         issues.append(
             ExtractionIssue(
                 kind=IssueKind.furniture_removed,
-                message=f"строк колонтитулов и номеров страниц: {removed}",
+                message=f"строк колонтитулов и номеров страниц: {len(removed)} ({sample}; # — номер)",
             )
         )
 

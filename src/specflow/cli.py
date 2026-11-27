@@ -28,8 +28,15 @@ def _utf8_console() -> None:
             pass
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str):  # argparse exits 2, which here means "unusable input"
+        self.print_usage(sys.stderr)
+        print(f"specflow: {message}", file=sys.stderr)
+        raise SystemExit(EXIT_CONFIG)
+
+
 def _parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(
+    p = _Parser(
         prog="specflow",
         description="Проверяет документ с требованиями и пишет отчёт на русском языке.",
     )

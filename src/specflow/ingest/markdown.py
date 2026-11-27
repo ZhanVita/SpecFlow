@@ -42,6 +42,32 @@ def inline_text(token: Token) -> str:
     return "".join(parts).strip()
 
 
+def _split_hardbreaks(token: Token, first_line: int) -> list[tuple[str, int, int]]:
+    """Split an inline token at hard breaks: (text, line_start, line_end) each."""
+    segments: list[tuple[list[Token], int, int]] = []
+    children = token.children or []
+    current: list[Token] = []
+    line = seg_start = first_line
+    for child in children:
+        if child.type == "hardbreak":
+            segments.append((current, seg_start, line))
+            current = []
+            line += 1
+            seg_start = line
+            continue
+        if child.type == "softbreak":
+            line += 1
+        current.append(child)
+    segments.append((current, seg_start, line))
+
+    out = []
+    for parts, start, end in segments:
+        holder = Token("inline", "", 0)
+        holder.children = parts
+        out.append((inline_text(holder), start, end))
+    return out
+
+
 def parse_markdown(source: str) -> list[RawBlock]:
     tokens = _MD.parse(source)
     blocks: list[RawBlock] = []
@@ -74,13 +100,16 @@ def parse_markdown(source: str) -> list[RawBlock]:
             inline = tokens[i + 1]
             start, end = _lines(tok.map, last_line)
             in_item = bool(containers) and containers[-1] == "list_item"
-            text = inline_text(inline)
-            if in_item and item_number:
-                # An ordered marker is visible text and is cited by number.
-                text = f"{item_number} {text}"
-                item_number = None
-            kind = BlockKind.list_item if in_item else BlockKind.paragraph
-            blocks.append(RawBlock(kind, text, start, end))
+            # A hard line break separates statements the author put on their
+            # own lines; each becomes a block, as it does in a PDF of the page.
+            for n, (text, first, last) in enumerate(_split_hardbreaks(inline, start)):
+                if n == 0 and in_item and item_number:
+                    # An ordered marker is visible text and is cited by number.
+                    text = f"{item_number} {text}"
+                    item_number = None
+                kind = BlockKind.list_item if in_item and n == 0 else BlockKind.paragraph
+                if text:
+                    blocks.append(RawBlock(kind, text, first, min(last, end)))
             i += 3
             continue
 

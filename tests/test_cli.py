@@ -60,3 +60,26 @@ def test_diagnostic_needs_no_credentials(tmp_path, monkeypatch):
     src = tmp_path / "e.pdf"
     src.write_bytes(b"")
     assert main([str(src), str(tmp_path / "r.md")]) == 2
+
+
+def test_argparse_errors_exit_3_not_2(capsys):
+    try:
+        main(["a.md", "b.md", "--no-such-flag"])
+    except SystemExit as exc:
+        assert exc.code == 3
+    else:
+        raise AssertionError("expected SystemExit")
+
+
+def test_settings_keep_only_specflow_variables(tmp_path, monkeypatch):
+    from specflow.config import load_settings
+
+    env_file = tmp_path / ".env"
+    env_file.write_text("OPENAI_MODEL=m1\nUNRELATED_SECRET=x\nSPECFLOW_MAX_PAGES=7\n", encoding="utf-8")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "should-not-be-kept")
+    monkeypatch.setenv("OPENAI_MODEL", "m2")  # the process environment wins
+    s = load_settings(env_file)
+    assert s.max_pages == 7
+    assert s.get("OPENAI_MODEL") == "m2"
+    assert "UNRELATED_SECRET" not in s.env and "AWS_SECRET_ACCESS_KEY" not in s.env
+    assert "env" not in s.model_dump() and "should-not" not in repr(s)

@@ -22,7 +22,8 @@ class Settings(BaseModel):
 
     max_input_mb: float = Field(default=20.0, gt=0)
     max_pages: int = Field(default=300, gt=0)
-    env: dict[str, str] = Field(default_factory=dict, repr=False)
+    # Only SpecFlow's own variables; may hold keys, so never shown or serialised.
+    env: dict[str, str] = Field(default_factory=dict, repr=False, exclude=True)
 
     def get(self, name: str) -> str | None:
         value = self.env.get(name)
@@ -32,13 +33,22 @@ class Settings(BaseModel):
         return value or None
 
 
+PROVIDER_PREFIXES = ("OPENAI_", "GEMINI_", "GOOGLE_", "ANTHROPIC_", "SPECFLOW_")
+KNOWN_NAMES = {"LLM_BACKEND"}
+
+
+def is_known(name: str) -> bool:
+    return name in KNOWN_NAMES or name.startswith(PROVIDER_PREFIXES)
+
+
 def load_env(env_file: Path | None = None) -> dict[str, str]:
+    """SpecFlow's variables from `.env`, overridden by the process environment."""
     path = env_file or Path(os.environ.get("SPECFLOW_ENV_FILE", ".env"))
     merged: dict[str, str] = {}
     if path.is_file():
         merged.update({k: v for k, v in dotenv_values(path, encoding="utf-8").items() if v is not None})
     merged.update(os.environ)
-    return merged
+    return {k: v for k, v in merged.items() if is_known(k)}
 
 
 def load_settings(env_file: Path | None = None) -> Settings:
