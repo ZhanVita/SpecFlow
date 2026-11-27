@@ -456,3 +456,19 @@ def test_report_json_carries_set_review_and_verification(tmp_path):
     assert data["passport"]["verified_findings"] == 1 and data["passport"]["refuted_findings"] == 0
     assert {r["kind"] for r in [l for row in data["set_review"]["trace"] for l in row["links"]]} == {
         k.value for k in TraceLinkKind}
+
+
+def test_a_confirmed_critical_decides_blocked_even_with_an_unsettled_one():
+    confirmed, = applied([set_conflict_finding()], verdict("S-001", "confirmed"))
+    open_one, = applied([review_finding("F-001", sev=Severity.critical, impact=impact(blocks_test_design=True))],
+                        verdict("F-001", "inconclusive"))
+    v = decide([confirmed, open_one], Coverage(requirements=4, set_review_done=True))
+    assert v.decision == VerdictDecision.blocked
+    assert v.reasons[0].startswith("Подтверждённых критичных дефектов: 1")
+    assert any("не подтвердила и не опровергла" in r and "F-001" in r for r in v.reasons)
+
+
+def test_coverage_gaps_still_outrank_a_confirmed_critical():
+    confirmed, = applied([set_conflict_finding()], verdict("S-001", "confirmed"))
+    v = decide([confirmed], Coverage(requirements=4, set_review_done=True, unchecked_requirements=["R-002"]))
+    assert v.decision == VerdictDecision.insufficient

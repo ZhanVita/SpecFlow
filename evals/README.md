@@ -38,7 +38,8 @@ Measured at commit `6ac591e` with `gpt-6.1-terra`, cache off. Fixes made afterwa
 | Severity vs golden (same / higher / lower) | 3/5/1, 1/6/1, 2/5/1 | 3/4/1, 2/4/3, 3/4/1 | 3/4/2 |
 | Calls; seconds; tokens in / out | 9; 317–345; 42k / 41–42k | 12–13; 381–426; 80–86k / 55–59k | 12; 366; 83k / 53k |
 | Stability, block / block+criterion | 0.90 / 0.72 | 0.77 / 0.57 | — |
-| Verdict | insufficient ×3 | blocked ×3 | insufficient |
+| Verdict, as recorded | insufficient ×3 | blocked ×3 | insufficient |
+| Verdict under D16, recomputed from the same findings | blocked ×3 | blocked ×3 | blocked |
 
 **What the hand check changed.**
 - *Sample, testing placeholder.* It was "hit" in two runs by a finding about acceptance-criteria coverage whose quote overlaps the anchor. It was never actually found.
@@ -61,13 +62,14 @@ Per-run tables, false flags with their text, and findings outside the golden fil
   - About half the open findings are critical, and the agent rates a defect higher than the golden file in 4–6 of 9 hits.
   - The criticals come from the model's impact facts mapped by the §5 table, mostly `blocks_test_design` and "two readings" combined with money or access. Confirmed contradictions are a minority.
   - Question priority, derived from severity, inherits this.
-- **One inconclusive critical makes the verdict "insufficient"** even when confirmed criticals exist: all three rooms runs and the PDF run. This is what §6 prescribes.
+- **One inconclusive critical made the verdict "insufficient"** even when confirmed criticals existed: all three rooms runs and the PDF run, as §6 then prescribed. The owner ruled that a confirmed critical decides "blocked" (DECISIONS D16); recomputed from the stored findings, all seven runs are "blocked", with the unsettled criticals listed as reasons.
 - **False flags are few and repeat across runs.**
   - A "no priorities" set finding cites one requirement as its example.
   - Two clean statements in the foreign document are flagged as incomplete or unmeasurable.
 
 ## Decisions taken in this step
 
+- **Verdict rule (D16, owner's decision).** A confirmed critical gives "blocked" while other criticals are unsettled; coverage gaps still give "insufficient".
 - **Re-flag markers stay as they are.** Re-flagged blocks are listed for a human and do not affect the verdict.
   - On the sample, all 8 re-flagged blocks in every run are rows of the review-checklist template, none a requirement.
   - On the foreign document there were none.

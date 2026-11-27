@@ -53,6 +53,9 @@ def decide(findings: list[Finding], coverage: Coverage) -> Verdict:
         gaps.append(f"Нарезка не дала решения по блокам: {len(coverage.undecided_blocks)} ({shown}).")
     if coverage.unreadable_pages:
         gaps.append(f"Нечитаемые страницы: {', '.join(map(str, coverage.unreadable_pages))}.")
+    # Criticals that are not settled yet. They keep the verdict "insufficient"
+    # only while nothing else blocks the start: a confirmed critical already
+    # decides "blocked", and settling the others cannot change that.
     unverified = [f for f in open_findings if is_unverified_critical(f)]
     pending = [f for f in unverified if f.status == FindingStatus.grounded]
     unsettled = [f for f in unverified if f.status == FindingStatus.unverified]
@@ -60,11 +63,12 @@ def decide(findings: list[Finding], coverage: Coverage) -> Verdict:
     def ids(items: list[Finding]) -> str:
         return ", ".join(f.id for f in items[:8]) + ("…" if len(items) > 8 else "")
 
+    open_criticals: list[str] = []
     if pending:
-        gaps.append(f"Критичные дефекты ещё не проверены поиском контрпримера: {len(pending)} ({ids(pending)}).")
+        open_criticals.append(f"Критичные дефекты ещё не проверены поиском контрпримера: {len(pending)} ({ids(pending)}).")
     if unsettled:
-        gaps.append(f"Проверка контрпримером не подтвердила и не опровергла критичные дефекты: {len(unsettled)} "
-                    f"({ids(unsettled)}); по ним нужен ответ владельца требований.")
+        open_criticals.append(f"Проверка контрпримером не подтвердила и не опровергла критичные дефекты: {len(unsettled)} "
+                              f"({ids(unsettled)}); по ним нужен ответ владельца требований.")
     notes = ["Этапы выполнены не полностью: " + "; ".join(coverage.degraded_stages) + "."] if coverage.degraded_stages else []
     if coverage.unverifiable_findings:
         shown = ", ".join(coverage.unverifiable_findings[:8]) + ("…" if len(coverage.unverifiable_findings) > 8 else "")
@@ -73,15 +77,18 @@ def decide(findings: list[Finding], coverage: Coverage) -> Verdict:
 
     fix = fix_first(open_findings)
     if gaps:
-        return Verdict(decision=VerdictDecision.insufficient, reasons=gaps + notes, fix_first=fix)
+        return Verdict(decision=VerdictDecision.insufficient, reasons=gaps + open_criticals + notes, fix_first=fix)
 
     critical = [f for f in open_findings if is_confirmed_critical(f)]
     if critical:
         return Verdict(
             decision=VerdictDecision.blocked,
-            reasons=[f"Подтверждённых критичных дефектов: {len(critical)} {in_places(places(critical))} документа."] + notes,
+            reasons=[f"Подтверждённых критичных дефектов: {len(critical)} {in_places(places(critical))} документа."]
+            + open_criticals + notes,
             fix_first=fix,
         )
+    if open_criticals:
+        return Verdict(decision=VerdictDecision.insufficient, reasons=open_criticals + notes, fix_first=fix)
     majors = [f for f in open_findings if f.severity == Severity.major]
     if majors or coverage.high_priority_open_questions or coverage.unverifiable_findings:
         why = []
