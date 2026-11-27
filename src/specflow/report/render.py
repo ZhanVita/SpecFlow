@@ -7,12 +7,11 @@ Every piece of document text that goes into a table cell passes through
 from __future__ import annotations
 
 import os
-from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from specflow.models import BlockKind, Diagnostic, DocFormat, IssueKind, SourceDocument
+from specflow.models import BlockKind, Diagnostic, DocFormat, IssueKind
 from specflow.version import agent_version
 
 FORMAT_NAMES = {DocFormat.pdf: "PDF", DocFormat.markdown: "Markdown", DocFormat.text: "текст"}
@@ -90,48 +89,6 @@ def render_diagnostic(diag: Diagnostic, facts: PassportFacts) -> str:
         f"_Код диагностики: `{diag.code.value}`._",
         "",
     ]
-    return "\n".join(out)
-
-
-def render_ingest_summary(doc: SourceDocument, facts: PassportFacts) -> str:
-    """The step-1 report for a readable document: what was read, nothing judged."""
-    kinds = Counter(b.kind for b in doc.blocks)
-    tables = len({b.table_id for b in doc.blocks if b.table_id})
-    out = ["# Отчёт о проверке требований", "", *_passport(facts)]
-    out += [
-        "## Проверка не завершена",
-        "",
-        "Документ прочитан, но этапы выделения и проверки требований в этой версии агента ещё не подключены. "
-        "Этот файл — не результат проверки: в нём только сведения о прочитанном тексте.",
-        "",
-        "## Что прочитано",
-        "",
-        "| Показатель | Значение |",
-        "| :--- | :--- |",
-        f"| Формат | {FORMAT_NAMES[doc.format]} |",
-        f"| Размер | {doc.size_bytes} байт |",
-    ]
-    if doc.pages:
-        out.append(f"| Страниц | {len(doc.pages)} |")
-    out.append(f"| Блоков текста | {len(doc.blocks)} |")
-    for kind in BlockKind:
-        if kinds.get(kind):
-            out.append(f"| — {KIND_NAMES[kind]} | {kinds[kind]} |")
-    out += [f"| Таблиц | {tables} |", ""]
-
-    unreadable = doc.unreadable_pages
-    if unreadable:
-        out += [
-            f"**Нечитаемые страницы:** {', '.join(map(str, unreadable))}. "
-            "Их содержимое не будет проверено, поэтому итог проверки не сможет быть положительным.",
-            "",
-        ]
-    if doc.extraction_issues:
-        out += ["**Замечания при извлечении текста.**", ""]
-        for issue in doc.extraction_issues:
-            where = f"стр. {issue.page}: " if issue.page else ""
-            out.append(f"- {ISSUE_NAMES[issue.kind]} — {where}{issue.message}")
-        out.append("")
     return "\n".join(out)
 
 

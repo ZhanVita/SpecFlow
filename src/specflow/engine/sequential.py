@@ -1,21 +1,31 @@
 """The default engine: stages in a fixed order, no framework.
 
-Step 1 runs ingest and the intake gate only. An unusable input ends here with a
-diagnostic report and no model call; credentials are never looked at before the
-input has been diagnosed.
+Order: ingest and the intake gate, then the model configuration, then the
+stages. An unusable input ends with a diagnostic report and no model call;
+credentials are looked at only after the input has been diagnosed.
 """
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from specflow.config import Settings
+from specflow.config import ConfigError, Settings
 from specflow.ingest.intake import ingest
-from specflow.models import Diagnostic
-from specflow.report.render import PassportFacts, render_diagnostic, render_ingest_summary, write_atomic
+from specflow.llm.cache import CallCache
+from specflow.llm.journal import Journal
+from specflow.llm.port import Backend
+from specflow.llm.scheduler import Scheduler, SchedulerConfig
+from specflow.llm.select import BackendChoice, build, choose, fallback_chain
+from specflow.models import Diagnostic, RunPassport, SourceDocument, StageCall, Verdict, VerdictDecision
+from specflow.prompts import bundle_sha256
+from specflow.report.render import PassportFacts, render_diagnostic, write_atomic
+from specflow.report.review import render_review
+from specflow.version import agent_version
 
 EXIT_OK = 0
 EXIT_UNUSABLE_INPUT = 2
@@ -28,8 +38,19 @@ NO_MODEL = "не вызывалась"
 @dataclass(frozen=True)
 class RunOutcome:
     exit_code: int
-    report_path: Path
+    report_path: Path | None
     diagnostic: Diagnostic | None = None
+    config_error: str | None = None
+
+
+@dataclass
+class RunContext:
+    run_id: str
+    run_dir: Path
+    backend: Backend
+    scheduler: Scheduler
+    journal: Journal
+    fallbacks: tuple[str, ...]
 
 
 def _sha256_or_none(path: Path) -> str | None:
@@ -41,16 +62,103 @@ def _sha256_or_none(path: Path) -> str | None:
     return None
 
 
-def run(input_path: Path, output_path: Path, settings: Settings) -> RunOutcome:
+def _context(doc: SourceDocument, settings: Settings, started: datetime, backend: Backend | None,
+             choice: BackendChoice | None) -> RunContext:
+    run_id = f"{started:%Y%m%d-%H%M%S}-{doc.sha256[:8]}"
+    run_dir = settings.run_dir / run_id
+    if backend is None:
+        assert choice is not None
+        backend = build(choice)
+    fallbacks = fallback_chain(choice, backend) if choice else ()
+    secrets = (choice.api_key,) if choice else ()
+    journal = Journal(run_dir, secrets=secrets)
+    cache = CallCache(settings.run_dir / "cache" if settings.cache else None)
+    config = SchedulerConfig(
+        max_attempts=settings.max_calls,
+        time_limit_s=settings.time_limit_s,
+        concurrency=settings.concurrency,
+        requests_per_minute=settings.requests_per_minute,
+    )
+    scheduler = Scheduler(backend, config, journal, cache, fallbacks)
+    return RunContext(run_id, run_dir, backend, scheduler, journal, fallbacks)
+
+
+def _passport(doc: SourceDocument, ctx: RunContext, started: datetime, exit_code: int,
+              degraded: list[str]) -> RunPassport:
+    totals = ctx.journal.totals
+    return RunPassport(
+        run_id=ctx.run_id,
+        document=doc.name,
+        document_sha256=doc.sha256,
+        document_format=doc.format,
+        started_at=started.isoformat(timespec="seconds"),
+        agent_version=agent_version(),
+        backend=ctx.backend.name,
+        configured_model=ctx.backend.model,
+        fallback_models=list(ctx.fallbacks),
+        unavailable_models=list(ctx.scheduler.unavailable),
+        served_by=[StageCall(stage=s, models=sorted(m)) for s, m in sorted(totals.models.items())],
+        prompt_bundle_sha256=bundle_sha256(),
+        attempts=totals.attempts,
+        cache_hits=totals.cache_hits,
+        input_tokens=totals.input_tokens,
+        output_tokens=totals.output_tokens,
+        degraded_stages=degraded,
+        exit_code=exit_code,
+    )
+
+
+async def _review(doc: SourceDocument, ctx: RunContext) -> tuple[Verdict, list[str]]:
+    """The model stages. None is connected yet, so the verdict is 'insufficient'."""
+    degraded: list[str] = []
+    verdict = Verdict(
+        decision=VerdictDecision.insufficient,
+        reasons=[
+            "Требования не выделены и не проверены: этапы нарезки и проверки в этой версии агента ещё не подключены.",
+        ],
+    )
+    return verdict, degraded
+
+
+def json_path(output_path: Path) -> Path:
+    """report.md -> report.json; a report already named *.json gets *.data.json."""
+    if output_path.suffix.lower() == ".json":
+        return output_path.with_name(output_path.stem + ".data.json")
+    return output_path.with_suffix(".json")
+
+
+def run(input_path: Path, output_path: Path, settings: Settings, backend: Backend | None = None) -> RunOutcome:
     started = datetime.now().astimezone()
     result = ingest(input_path, settings)
 
     if isinstance(result, Diagnostic):
-        sha = _sha256_or_none(input_path)
-        facts = PassportFacts(input_path.name, sha, started, NO_MODEL, EXIT_UNUSABLE_INPUT)
+        facts = PassportFacts(input_path.name, _sha256_or_none(input_path), started, NO_MODEL, EXIT_UNUSABLE_INPUT)
         write_atomic(output_path, render_diagnostic(result, facts))
         return RunOutcome(EXIT_UNUSABLE_INPUT, output_path, result)
 
-    facts = PassportFacts(result.name, result.sha256, started, NO_MODEL, EXIT_INCOMPLETE)
-    write_atomic(output_path, render_ingest_summary(result, facts))
-    return RunOutcome(EXIT_INCOMPLETE, output_path)
+    choice = None
+    if backend is None:
+        try:
+            choice = choose(settings)
+        except ConfigError as exc:
+            return RunOutcome(EXIT_CONFIG, None, config_error=str(exc))
+
+    ctx = _context(result, settings, started, backend, choice)
+
+    async def go():
+        try:
+            return await _review(result, ctx)
+        finally:
+            await ctx.backend.aclose()
+
+    verdict, degraded = asyncio.run(go())
+    exit_code = EXIT_INCOMPLETE if verdict.decision == VerdictDecision.insufficient else EXIT_OK
+    passport = _passport(result, ctx, started, exit_code, degraded)
+    write_atomic(output_path, render_review(result, passport, verdict))
+    report_json = {
+        "passport": passport.model_dump(mode="json"),
+        "verdict": verdict.model_dump(mode="json"),
+        "document": {"blocks": len(result.blocks), "pages": len(result.pages)},
+    }
+    write_atomic(json_path(output_path), json.dumps(report_json, ensure_ascii=False, indent=2))
+    return RunOutcome(exit_code, output_path)

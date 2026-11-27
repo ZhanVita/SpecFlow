@@ -127,3 +127,47 @@ class Diagnostic(Strict):
     cause: str  # Russian, one or two sentences
     next_step: str  # Russian, what the user should do
     details: list[str] = Field(default_factory=list)
+
+
+class StageCall(Strict):
+    stage: str
+    models: list[str]
+
+
+class RunPassport(Strict):
+    """What a reader needs to reproduce or judge the run (README §6)."""
+
+    run_id: str
+    document: str
+    document_sha256: str
+    document_format: DocFormat
+    started_at: str  # ISO 8601 with offset
+    agent_version: str
+    backend: str
+    configured_model: str
+    fallback_models: list[str] = Field(default_factory=list)
+    unavailable_models: list[str] = Field(default_factory=list)
+    served_by: list[StageCall] = Field(default_factory=list)
+    prompt_bundle_sha256: str
+    criteria_version: str | None = None
+    profile: str = "default"
+    attempts: int = 0
+    cache_hits: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    rejected_findings: int = 0
+    degraded_stages: list[str] = Field(default_factory=list)
+    exit_code: int
+
+
+class VerdictDecision(StrEnum):
+    insufficient = "Недостаточно данных для вывода"
+    blocked = "Начинать нельзя: есть блокеры"
+    with_reservations = "Можно начинать с оговорками"
+    ready = "Можно начинать разработку и тестирование"
+
+
+class Verdict(Strict):
+    decision: VerdictDecision
+    reasons: list[str]
+    fix_first: list[str] = Field(default_factory=list)

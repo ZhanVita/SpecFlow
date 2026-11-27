@@ -26,14 +26,22 @@ def test_missing_input_still_writes_report(tmp_path):
     assert "не найден" in out.read_text(encoding="utf-8")
 
 
-def test_readable_input_reports_incomplete_review(tmp_path):
+def test_readable_input_without_a_key_exits_3_after_intake(tmp_path, capsys):
     src = tmp_path / "spec.md"
     src.write_text("# Spec\n\nThe system shall log every login.\n", encoding="utf-8")
     out = tmp_path / "report.md"
-    assert main(["--input", str(src), "--output", str(out)]) == 4
-    text = out.read_text(encoding="utf-8")
-    assert "## Проверка не завершена" in text
-    assert "| Блоков текста | 2 |" in text
+    assert main(["--input", str(src), "--output", str(out)]) == 3
+    assert "no API key found" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_several_keys_without_backend_choice_is_a_config_error(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("OPENAI_API_KEY", "k1-placeholder")
+    monkeypatch.setenv("GEMINI_API_KEY", "k2-placeholder")
+    src = tmp_path / "spec.md"
+    src.write_text("# Spec\n\nText.\n", encoding="utf-8")
+    assert main([str(src), str(tmp_path / "r.md")]) == 3
+    assert "LLM_BACKEND" in capsys.readouterr().err
 
 
 def test_output_equal_to_input_is_refused(tmp_path):

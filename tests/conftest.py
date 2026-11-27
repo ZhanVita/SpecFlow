@@ -18,9 +18,18 @@ def settings() -> Settings:
 
 
 @pytest.fixture(autouse=True)
-def _no_dotenv(monkeypatch, tmp_path):
-    # Tests never read the developer's .env.
+def _isolated_environment(monkeypatch, tmp_path):
+    # Tests never read the developer's .env and never see a real key: every
+    # SpecFlow and provider variable is removed from the process environment.
+    import os
+
+    from specflow.config import is_known
+
+    for name in list(os.environ):
+        if is_known(name):
+            monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("SPECFLOW_ENV_FILE", str(tmp_path / "absent.env"))
+    monkeypatch.setenv("SPECFLOW_RUN_DIR", str(tmp_path / "runs"))
 
 
 def _pdf() -> FPDF:
