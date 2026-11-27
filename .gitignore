@@ -1,0 +1,18 @@
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.pytest_tmp/
+*.egg-info/
+build/
+dist/
+
+# Run artefacts: call cache, journal, prompts and responses, reports
+runs/
+out/
+.specflow/
