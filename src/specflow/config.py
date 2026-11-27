@@ -24,7 +24,7 @@ class Settings(BaseModel):
     max_pages: int = Field(default=300, gt=0)
     run_dir: Path = Path("runs")  # journal, prompts and responses, call cache; git-ignored
     cache: bool = True
-    max_calls: int = Field(default=12, gt=0)  # run budget: attempts, repairs and retries together
+    max_calls: int = Field(default=40, gt=0)  # run budget: attempts, repairs and retries together
     time_limit_s: float = Field(default=900.0, gt=0)
     concurrency: int | None = Field(default=None, gt=0)  # None: the backend's own default
     requests_per_minute: float | None = Field(default=None, gt=0)
@@ -76,7 +76,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
             max_pages=int(number("SPECFLOW_MAX_PAGES", 300, int)),
             run_dir=Path(env.get("SPECFLOW_RUN_DIR") or "runs"),
             cache=(env.get("SPECFLOW_CACHE") or "1").strip().lower() not in ("0", "false", "no", "off"),
-            max_calls=int(number("SPECFLOW_MAX_CALLS", 12, int)),
+            max_calls=int(number("SPECFLOW_MAX_CALLS", 40, int)),
             time_limit_s=number("SPECFLOW_TIME_LIMIT_S", 900.0, float),
             concurrency=int(number("SPECFLOW_CONCURRENCY", 0, int)) or None,
             requests_per_minute=number("SPECFLOW_RPM", 0, float) or None,

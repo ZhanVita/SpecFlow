@@ -172,10 +172,19 @@ def _slicing(doc: SourceDocument, sl: SliceResult) -> list[str]:
     return out
 
 
+STAGE_RU = {
+    "slice": "нарезка",
+    "review": "проверка требований",
+    "setreview": "проверка набора",
+    "verify": "проверка контрпримером",
+    "questions": "вопросы",
+}
+
+
 def _passport(p: RunPassport) -> list[str]:
     started = datetime.fromisoformat(p.started_at)
     if p.served_by:
-        served = "; ".join(f"{s.stage}: {', '.join(s.models)}" for s in p.served_by)
+        served = "; ".join(f"{STAGE_RU.get(s.stage, s.stage)}: {', '.join(s.models)}" for s in p.served_by)
     else:
         served = "обращений к модели не было"
     rows = [

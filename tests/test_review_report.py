@@ -25,7 +25,7 @@ def test_report_has_all_six_headings_and_a_passport(tmp_path):
     assert "| Провайдер | fake |" in text
     assert "Недостаточно данных для вывода" in text
     assert "| R-001 | — | функциональное | Система журналирует каждый вход | «The system shall log every login.» |" in text
-    assert "| Модель (ответила) | slice: fake-1 |" in text
+    assert "| Модель (ответила) | нарезка: fake-1 |" in text
     data = json.loads((tmp_path / "out" / "report.json").read_text(encoding="utf-8"))
     assert data["passport"]["document"] == "spec.md"
     assert data["passport"]["exit_code"] == EXIT_INCOMPLETE
