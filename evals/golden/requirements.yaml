@@ -13,7 +13,12 @@
 # This file is the only place sample terms may appear.
 
 document: requirements.md
-version: 2
+version: 3
+# v3: severities relabelled by the task's own definition (README §6: critical defects
+# are unverifiable, contradictory and incomplete formulations) with the agent's gate:
+# a contradiction is critical; an unverifiable or incomplete formulation is critical
+# when no pass/fail test can be written until it is fixed; any other real defect is
+# major. Labels judged from the document, before scoring under the new rule.
 # v2 (after the first eval runs): forbidden-vs-not-found moved from required to
 # acceptable. The document states 404 for a foreign card as an explicit special
 # rule; the verifier refuted the "conflicts with 403" reading in all four runs,
@@ -78,13 +83,13 @@ required:
     note: "At most one push per card per month, yet after a threshold change the next crossing sends a push regardless of history."
     anchors: ["На карту приходится максимум один такой push за календарный месяц.", "следующее достижение вызывает push независимо от истории предыдущей настройки"]
     criteria: [set_consistent, unambiguous]
-    severity: major
+    severity: critical
 
   - id: no-read-contract
     note: "The app must read and save settings through Part B, but Part B describes only a save (a GET that replaces the setting); the description even says 'чтение порога'."
     anchors: ["Приложение читает и сохраняет настройки через дочерний документ", "Сохранение порога. Функциональные требования: чтение порога"]
     criteria: [set_complete, complete, unambiguous, set_consistent]
-    severity: major
+    severity: critical
 
   - id: get-changes-state
     note: "A GET request replaces a stored setting."
