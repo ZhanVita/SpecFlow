@@ -1,6 +1,6 @@
 # requirements-pdf: requirements-clean.pdf against requirements.yaml
 
-Recorded 2026-11-27T20:51:35+05:00; 1 run(s), cache off; golden version 2, rescored 2026-11-27T20:53:40+05:00.
+Recorded 2026-11-27T20:51:35+05:00; 1 run(s), cache off; golden version 3, rescored 2026-11-27T21:13:57+05:00.
 
 | Metric | run 1 |
 | :--- | :--- |
@@ -11,12 +11,12 @@ Recorded 2026-11-27T20:51:35+05:00; 1 run(s), cache off; golden version 2, resco
 | Requirements extracted | 57 |
 | Slice recall | 1.0 |
 | Defect recall | 0.9 |
-| Defect recall by severity | critical 2/3, major 7/7 |
+| Defect recall by severity | critical 4/5, major 5/5 |
 | Defect recall before verification | 0.9 |
 | Found under another criterion | — |
 | Missed | unit-conversion |
-| Open findings by severity | critical 21, major 18, minor 10 |
-| Severity vs golden (same / higher / lower) | 3 / 4 / 2 |
+| Open findings by severity | critical 10, major 35, minor 4 |
+| Severity vs golden (same / higher / lower) | 9 / 0 / 0 |
 | False flags (clean + traps) | 1 |
 | False flags before verification | 1 |
 | Real defects refuted by the verifier | — |

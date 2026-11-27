@@ -128,6 +128,15 @@ def in_places(n: int) -> str:
     return f"в {n} месте" if n % 10 == 1 and n % 100 != 11 else f"в {n} местах"
 
 
+def n_findings(n: int) -> str:
+    """«1 находка», «3 находки», «25 находок»."""
+    if n % 10 == 1 and n % 100 != 11:
+        return f"{n} находка"
+    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        return f"{n} находки"
+    return f"{n} находок"
+
+
 def fix_first(findings: list[Finding], limit: int = 5) -> list[str]:
     ranked = sorted(
         (f for f in findings if f.severity in (Severity.critical, Severity.major)),

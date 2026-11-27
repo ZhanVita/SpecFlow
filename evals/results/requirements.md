@@ -1,6 +1,6 @@
 # requirements: requirements.md against requirements.yaml
 
-Recorded 2026-11-27T20:45:27+05:00; 3 run(s), cache off; golden version 2, rescored 2026-11-27T20:53:39+05:00.
+Recorded 2026-11-27T20:45:27+05:00; 3 run(s), cache off; golden version 3, rescored 2026-11-27T21:13:57+05:00.
 
 | Metric | run 1 | run 2 | run 3 |
 | :--- | :--- | :--- | :--- |
@@ -11,12 +11,12 @@ Recorded 2026-11-27T20:45:27+05:00; 3 run(s), cache off; golden version 2, resco
 | Requirements extracted | 59 | 62 | 57 |
 | Slice recall | 1.0 | 1.0 | 1.0 |
 | Defect recall | 0.8 | 0.9 | 0.8 |
-| Defect recall by severity | critical 2/3, major 6/7 | critical 2/3, major 7/7 | critical 2/3, major 6/7 |
+| Defect recall by severity | critical 4/5, major 4/5 | critical 4/5, major 5/5 | critical 4/5, major 4/5 |
 | Defect recall before verification | 0.8 | 0.9 | 0.8 |
 | Found under another criterion | — | — | — |
 | Missed | unit-conversion, test-section-placeholder | unit-conversion | unit-conversion, test-section-placeholder |
-| Open findings by severity | critical 23, major 16, minor 10 | critical 24, major 18, minor 7 | critical 23, major 16, minor 10 |
-| Severity vs golden (same / higher / lower) | 3 / 4 / 1 | 2 / 4 / 3 | 3 / 4 / 1 |
+| Open findings by severity | critical 15, major 29, minor 5 | critical 15, major 30, minor 4 | critical 14, major 29, minor 6 |
+| Severity vs golden (same / higher / lower) | 8 / 0 / 0 | 8 / 0 / 1 | 7 / 0 / 1 |
 | False flags (clean + traps) | 1 | 2 | 2 |
 | False flags before verification | 1 | 2 | 2 |
 | Real defects refuted by the verifier | — | — | — |

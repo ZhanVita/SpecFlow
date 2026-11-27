@@ -1,6 +1,6 @@
 # rooms: rooms.md against rooms.yaml
 
-Recorded 2026-11-27T20:25:12+05:00; 3 run(s), cache off; golden version 1, rescored 2026-11-27T20:53:39+05:00.
+Recorded 2026-11-27T20:25:12+05:00; 3 run(s), cache off; golden version 2, rescored 2026-11-27T21:13:57+05:00.
 
 | Metric | run 1 | run 2 | run 3 |
 | :--- | :--- | :--- | :--- |
@@ -11,12 +11,12 @@ Recorded 2026-11-27T20:25:12+05:00; 3 run(s), cache off; golden version 1, resco
 | Requirements extracted | 29 | 31 | 30 |
 | Slice recall | 1.0 | 1.0 | 1.0 |
 | Defect recall | 1.0 | 0.889 | 0.889 |
-| Defect recall by severity | critical 1/1, major 8/8 | critical 1/1, major 7/8 | critical 1/1, major 7/8 |
+| Defect recall by severity | critical 8/8, major 1/1 | critical 7/8, major 1/1 | critical 7/8, major 1/1 |
 | Defect recall before verification | 1.0 | 0.889 | 0.889 |
 | Found under another criterion | — | — | — |
 | Missed | — | reporting-tbd | reporting-tbd |
-| Open findings by severity | critical 25, major 16, minor 10 | critical 28, major 16, minor 7 | critical 26, major 18, minor 8 |
-| Severity vs golden (same / higher / lower) | 3 / 5 / 1 | 1 / 6 / 1 | 2 / 5 / 1 |
+| Open findings by severity | critical 15, major 31, minor 5 | critical 19, major 29, minor 3 | critical 16, major 32, minor 4 |
+| Severity vs golden (same / higher / lower) | 6 / 0 / 3 | 7 / 0 / 1 | 5 / 0 / 3 |
 | False flags (clean + traps) | 2 | 1 | 2 |
 | False flags before verification | 2 | 1 | 2 |
 | Real defects refuted by the verifier | — | — | — |

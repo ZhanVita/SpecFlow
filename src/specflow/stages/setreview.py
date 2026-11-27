@@ -62,7 +62,7 @@ from specflow.models import (
 )
 from specflow.prompts import load
 from specflow.stages.review import cited_sentence
-from specflow.stages.severity import severity
+from specflow.stages.severity import defect_class, severity
 from specflow.stages.slice import markers, render_blocks
 
 STAGE = "setreview"
@@ -463,8 +463,8 @@ def number(doc: SourceDocument, requirements: list[Requirement], drafts: list[Se
             continue
         seen.add(dedupe)
         normative = True  # every extracted requirement is normative; a set finding concerns the set
-        sev = severity(d.impact, normative=normative, unfulfilled_obligation=d.origin == FindingOrigin.set_gap,
-                       broken_trace=d.origin == FindingOrigin.set_trace)
+        sev = severity(d.impact, defect_class(d.criterion_id, d.defect_type, d.origin, d.impact),
+                       defect_type=d.defect_type, normative=normative, trace=d.origin == FindingOrigin.set_trace)
         findings.append(Finding(
             id=f"S-{len(findings) + 1:03d}",
             scope="set",

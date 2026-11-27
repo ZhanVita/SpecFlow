@@ -326,7 +326,7 @@ def test_unverified_critical_keeps_the_verdict_insufficient():
 
 
 def test_unavailable_verifier_leaves_findings_unverified_and_the_verdict_never_ready():
-    minor = review_finding(sev=Severity.minor, reasons=["утверждает, что чего-то нет"])
+    minor = review_finding(sev=Severity.minor, defect="compound", reasons=["утверждает, что чего-то нет"])
     backend = FakeBackend({"verify": [Transient("down", status=503)] * 4})
     sched = Scheduler(backend, SchedulerConfig(base_delay_s=0, max_delay_s=0), Journal(None), CallCache(None))
     settled, result = asyncio.run(vf.run_verify(DOCUMENT, REQS, [minor], sched))
@@ -472,3 +472,10 @@ def test_coverage_gaps_still_outrank_a_confirmed_critical():
     confirmed, = applied([set_conflict_finding()], verdict("S-001", "confirmed"))
     v = decide([confirmed], Coverage(requirements=4, set_review_done=True, unchecked_requirements=["R-002"]))
     assert v.decision == VerdictDecision.insufficient
+
+
+def test_summary_groups_critical_defects_under_the_task_classes(tmp_path):
+    outcome, text, _ = run_with(tmp_path, [ok({**full_trace(), "conflicts": [conflict()]})], [answer_all("confirmed")])
+    summary = text.split("## 5.")[1].split("## 6.")[0]
+    assert "*Противоречивые формулировки* — 1 находка в 1 месте:" in summary
+    assert "Непроверяемые формулировки" not in summary

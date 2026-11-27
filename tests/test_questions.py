@@ -299,5 +299,8 @@ def test_fix_first_lists_each_place_once_and_counts_places():
 def test_places_phrase_agrees_with_the_number():
     from specflow.stages.verdict import in_places
 
+    from specflow.stages.verdict import n_findings
+
+    assert [n_findings(n) for n in (1, 3, 12, 25, 22)] == ["1 находка", "3 находки", "12 находок", "25 находок", "22 находки"]
     assert [in_places(n) for n in (1, 2, 11, 14, 21)] == ["в 1 месте", "в 2 местах", "в 11 местах", "в 14 местах",
                                                          "в 21 месте"]

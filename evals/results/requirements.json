@@ -7,7 +7,7 @@
   "runs": [
     {
       "document": "requirements.md",
-      "golden_version": 2,
+      "golden_version": 3,
       "verdict": "Начинать нельзя: есть блокеры",
       "exit_code": 0,
       "calls": 13,
@@ -38,8 +38,8 @@
           "test-section-placeholder"
         ],
         "by_severity": {
-          "critical": "2/3",
-          "major": "6/7"
+          "critical": "4/5",
+          "major": "4/5"
         }
       },
       "defects_before_verify": {
@@ -60,8 +60,8 @@
           "test-section-placeholder"
         ],
         "by_severity": {
-          "critical": "2/3",
-          "major": "6/7"
+          "critical": "4/5",
+          "major": "4/5"
         }
       },
       "false_flags": {
@@ -100,9 +100,9 @@
       },
       "refuted_real_defects": [],
       "severity": {
-        "same": 3,
-        "higher": 4,
-        "lower": 1,
+        "same": 8,
+        "higher": 0,
+        "lower": 0,
         "defects": [
           {
             "id": "error-status",
@@ -116,18 +116,18 @@
           },
           {
             "id": "push-limit-vs-reset",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "no-read-contract",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "get-changes-state",
             "golden": "major",
-            "agent": "minor"
+            "agent": "major"
           },
           {
             "id": "prod-url-missing",
@@ -137,18 +137,18 @@
           {
             "id": "push-amount",
             "golden": "major",
-            "agent": "critical"
+            "agent": "major"
           },
           {
             "id": "redelivery-total",
             "golden": "major",
-            "agent": "critical"
+            "agent": "major"
           }
         ],
         "open_findings_by_severity": {
-          "critical": 23,
-          "major": 16,
-          "minor": 10
+          "critical": 15,
+          "major": 29,
+          "minor": 5
         }
       },
       "findings": {
@@ -174,7 +174,7 @@
           "criterion": "complete",
           "defect": "missing_reference",
           "status": "confirmed",
-          "severity": "critical",
+          "severity": "major",
           "quotes": [
             "Карточный процессинг → учёт расходов → сервис push."
           ]
@@ -184,7 +184,7 @@
           "criterion": "complete",
           "defect": "missing_value_or_unit",
           "status": "confirmed",
-          "severity": "critical",
+          "severity": "major",
           "quotes": [
             "Процессинг → сервис расходов: проведена покупка."
           ]
@@ -204,7 +204,7 @@
           "criterion": "appropriate",
           "defect": "design_detail",
           "status": "grounded",
-          "severity": "minor",
+          "severity": "major",
           "quotes": [
             "Controller | AlertsController"
           ]
@@ -375,11 +375,12 @@
         ]
       },
       "seconds": 407.7,
-      "report": "evals\\out\\requirements\\20261127-202512-1\\report.md"
+      "report": "evals\\out\\requirements\\20261127-202512-1\\report.md",
+      "severity_recomputed": true
     },
     {
       "document": "requirements.md",
-      "golden_version": 2,
+      "golden_version": 3,
       "verdict": "Начинать нельзя: есть блокеры",
       "exit_code": 0,
       "calls": 13,
@@ -410,8 +411,8 @@
           "unit-conversion"
         ],
         "by_severity": {
-          "critical": "2/3",
-          "major": "7/7"
+          "critical": "4/5",
+          "major": "5/5"
         }
       },
       "defects_before_verify": {
@@ -432,8 +433,8 @@
           "unit-conversion"
         ],
         "by_severity": {
-          "critical": "2/3",
-          "major": "7/7"
+          "critical": "4/5",
+          "major": "5/5"
         }
       },
       "false_flags": {
@@ -496,9 +497,9 @@
       },
       "refuted_real_defects": [],
       "severity": {
-        "same": 2,
-        "higher": 4,
-        "lower": 3,
+        "same": 8,
+        "higher": 0,
+        "lower": 1,
         "defects": [
           {
             "id": "error-status",
@@ -512,28 +513,28 @@
           },
           {
             "id": "push-limit-vs-reset",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "no-read-contract",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "get-changes-state",
             "golden": "major",
-            "agent": "minor"
+            "agent": "major"
           },
           {
             "id": "prod-url-missing",
             "golden": "major",
-            "agent": "minor"
+            "agent": "major"
           },
           {
             "id": "push-amount",
             "golden": "major",
-            "agent": "critical"
+            "agent": "major"
           },
           {
             "id": "test-section-placeholder",
@@ -543,13 +544,13 @@
           {
             "id": "redelivery-total",
             "golden": "major",
-            "agent": "critical"
+            "agent": "major"
           }
         ],
         "open_findings_by_severity": {
-          "critical": 24,
-          "major": 18,
-          "minor": 7
+          "critical": 15,
+          "major": 30,
+          "minor": 4
         }
       },
       "findings": {
@@ -575,7 +576,7 @@
           "criterion": "complete",
           "defect": "missing_value_or_unit",
           "status": "confirmed",
-          "severity": "critical",
+          "severity": "major",
           "quotes": [
             "Процессинг → сервис расходов: проведена покупка."
           ]
@@ -595,7 +596,7 @@
           "criterion": "appropriate",
           "defect": "design_detail",
           "status": "grounded",
-          "severity": "minor",
+          "severity": "major",
           "quotes": [
             "Controller | AlertsController"
           ]
@@ -635,7 +636,7 @@
           "criterion": "unambiguous",
           "defect": "undefined_term",
           "status": "confirmed",
-          "severity": "critical",
+          "severity": "major",
           "quotes": [
             "401. Ответ в случае, если запрос выполнен без необходимой авторизации."
           ]
@@ -787,11 +788,12 @@
         ]
       },
       "seconds": 426.3,
-      "report": "evals\\out\\requirements\\20261127-202512-2\\report.md"
+      "report": "evals\\out\\requirements\\20261127-202512-2\\report.md",
+      "severity_recomputed": true
     },
     {
       "document": "requirements.md",
-      "golden_version": 2,
+      "golden_version": 3,
       "verdict": "Начинать нельзя: есть блокеры",
       "exit_code": 0,
       "calls": 12,
@@ -822,8 +824,8 @@
           "test-section-placeholder"
         ],
         "by_severity": {
-          "critical": "2/3",
-          "major": "6/7"
+          "critical": "4/5",
+          "major": "4/5"
         }
       },
       "defects_before_verify": {
@@ -844,8 +846,8 @@
           "test-section-placeholder"
         ],
         "by_severity": {
-          "critical": "2/3",
-          "major": "6/7"
+          "critical": "4/5",
+          "major": "4/5"
         }
       },
       "false_flags": {
@@ -906,8 +908,8 @@
       },
       "refuted_real_defects": [],
       "severity": {
-        "same": 3,
-        "higher": 4,
+        "same": 7,
+        "higher": 0,
         "lower": 1,
         "defects": [
           {
@@ -922,12 +924,12 @@
           },
           {
             "id": "push-limit-vs-reset",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "no-read-contract",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
@@ -943,18 +945,18 @@
           {
             "id": "push-amount",
             "golden": "major",
-            "agent": "critical"
+            "agent": "major"
           },
           {
             "id": "redelivery-total",
             "golden": "major",
-            "agent": "critical"
+            "agent": "major"
           }
         ],
         "open_findings_by_severity": {
-          "critical": 23,
-          "major": 16,
-          "minor": 10
+          "critical": 14,
+          "major": 29,
+          "minor": 6
         }
       },
       "findings": {
@@ -980,7 +982,7 @@
           "criterion": "complete",
           "defect": "missing_value_or_unit",
           "status": "confirmed",
-          "severity": "critical",
+          "severity": "major",
           "quotes": [
             "Процессинг → сервис расходов: проведена покупка."
           ]
@@ -990,7 +992,7 @@
           "criterion": "appropriate",
           "defect": "design_detail",
           "status": "grounded",
-          "severity": "minor",
+          "severity": "major",
           "quotes": [
             "Controller | AlertsController"
           ]
@@ -1140,7 +1142,8 @@
         ]
       },
       "seconds": 380.5,
-      "report": "evals\\out\\requirements\\20261127-202512-3\\report.md"
+      "report": "evals\\out\\requirements\\20261127-202512-3\\report.md",
+      "severity_recomputed": true
     }
   ],
   "stability": {
@@ -1179,5 +1182,5 @@
       "Начинать нельзя: есть блокеры"
     ]
   },
-  "rescored": "2026-11-27T20:53:39+05:00"
+  "rescored": "2026-11-27T21:13:57+05:00"
 }

@@ -203,7 +203,21 @@ def _false_flags(golden: Golden, findings: list[dict], statuses: set[str]) -> di
     return {"count": len(clean) + len(traps), "clean": clean, "traps": traps}
 
 
-def score(doc: SourceDocument, report: dict, golden: Golden) -> dict[str, Any]:
+def resettle_report(report: dict) -> dict:
+    """Severity of every stored finding recomputed with the current code, from
+    its own class, impact facts and verification. No model call."""
+    from specflow.models import Finding
+    from specflow.stages.severity import finding_severity
+
+    for part in ("review", "set_review"):
+        for f in (report.get(part) or {}).get("findings", []):
+            f["severity"] = finding_severity(Finding.model_validate(f)).value
+    return report
+
+
+def score(doc: SourceDocument, report: dict, golden: Golden, *, resettle: bool = False) -> dict[str, Any]:
+    if resettle:
+        report = resettle_report(report)
     passport = report["passport"]
     if passport["document_sha256"] != doc.sha256:
         raise GoldenError(f"report is for another document ({passport['document_sha256'][:12]} != {doc.sha256[:12]})")

@@ -161,21 +161,48 @@ def impact(**kw):
     return Impact(**base)
 
 
-@pytest.mark.parametrize("facts, expected", [
-    ({"blocks_test_design": True}, Severity.critical),
-    ({"two_readings_differ_in_behaviour": True, "affects_money_or_balance": True}, Severity.critical),
-    ({"two_readings_differ_in_behaviour": True, "affects_security_or_personal_data": True}, Severity.critical),
-    ({"two_readings_differ_in_behaviour": True}, Severity.major),
-    ({"contradicts_other_text": True}, Severity.major),
-    ({"cosmetic_only": True}, Severity.minor),
-    ({}, Severity.minor),
+from specflow.models import DefectType, FindingOrigin  # noqa: E402
+from specflow.stages.severity import DefectClass, defect_class  # noqa: E402
+
+C, U, I, O = DefectClass.contradictory, DefectClass.unverifiable, DefectClass.incomplete, DefectClass.other
+
+
+@pytest.mark.parametrize("criterion, defect, origin, facts, expected", [
+    ("unambiguous", "contradiction", "review", {}, C),
+    ("set_consistent", "other", "set_conflict", {}, C),
+    ("complete", "missing_value_or_unit", "review", {"contradicts_other_text": True}, C),
+    ("verifiable", "other", "review", {}, U),
+    ("unambiguous", "vague_term", "review", {}, U),
+    ("complete", "other", "review", {}, I),
+    ("unambiguous", "placeholder", "review", {}, I),
+    ("set_complete", "missing_reference", "set_gap", {}, I),
+    ("singular", "compound", "review", {}, O),
+    ("appropriate", "design_detail", "review", {}, O),
 ])
-def test_severity_table(facts, expected):
-    assert severity(impact(**facts)) == expected
+def test_defect_class_is_set_by_code_from_criterion_and_defect_type(criterion, defect, origin, facts, expected):
+    assert defect_class(criterion, DefectType(defect), FindingOrigin(origin), impact(**facts)) == expected
 
 
-def test_confirmed_contradiction_is_critical():
-    assert severity(impact(contradicts_other_text=True), contradiction_confirmed=True) == Severity.critical
+@pytest.mark.parametrize("klass, facts, kw, expected", [
+    # critical: the README's three classes, behind our gate
+    (C, {"contradicts_other_text": True}, {"contradiction_confirmed": True}, Severity.critical),
+    (U, {"blocks_test_design": True}, {}, Severity.critical),
+    (I, {"blocks_test_design": True}, {}, Severity.critical),
+    # not critical
+    (C, {"contradicts_other_text": True}, {}, Severity.major),  # unconfirmed contradiction
+    (O, {"blocks_test_design": True}, {}, Severity.major),  # ambiguity is not in the README's critical list
+    (O, {"two_readings_differ_in_behaviour": True, "affects_money_or_balance": True}, {}, Severity.major),
+    (I, {"blocks_test_design": True}, {"trace": True}, Severity.major),
+    (I, {"blocks_test_design": True}, {"normative": False}, Severity.major),
+    (U, {}, {}, Severity.major),
+    (I, {}, {}, Severity.major),
+    (O, {}, {"defect_type": DefectType.design_detail}, Severity.major),
+    (O, {}, {"defect_type": DefectType.embedded_instruction}, Severity.major),
+    (O, {}, {}, Severity.minor),
+    (U, {"cosmetic_only": True, "blocks_test_design": True}, {}, Severity.minor),
+])
+def test_severity_table(klass, facts, kw, expected):
+    assert severity(impact(**facts), klass, **kw) == expected
 
 
 # --- verdict ----------------------------------------------------------------------

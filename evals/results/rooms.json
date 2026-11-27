@@ -7,7 +7,7 @@
   "runs": [
     {
       "document": "rooms.md",
-      "golden_version": 1,
+      "golden_version": 2,
       "verdict": "Недостаточно данных для вывода",
       "exit_code": 4,
       "calls": 9,
@@ -36,8 +36,8 @@
         "wrong_criterion": [],
         "missed": [],
         "by_severity": {
-          "critical": "1/1",
-          "major": "8/8"
+          "critical": "8/8",
+          "major": "1/1"
         }
       },
       "defects_before_verify": {
@@ -56,8 +56,8 @@
         "wrong_criterion": [],
         "missed": [],
         "by_severity": {
-          "critical": "1/1",
-          "major": "8/8"
+          "critical": "8/8",
+          "major": "1/1"
         }
       },
       "false_flags": {
@@ -118,9 +118,9 @@
       },
       "refuted_real_defects": [],
       "severity": {
-        "same": 3,
-        "higher": 5,
-        "lower": 1,
+        "same": 6,
+        "higher": 0,
+        "lower": 3,
         "defects": [
           {
             "id": "max-duration",
@@ -129,49 +129,49 @@
           },
           {
             "id": "cancel-window",
-            "golden": "major",
-            "agent": "critical"
+            "golden": "critical",
+            "agent": "major"
           },
           {
             "id": "appendix-missing",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "confirm-actor",
-            "golden": "major",
+            "golden": "critical",
             "agent": "major"
           },
           {
             "id": "fast-list",
-            "golden": "major",
+            "golden": "critical",
             "agent": "major"
           },
           {
             "id": "availability",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "reporting-tbd",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "delete-body",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "embedded-instruction",
             "golden": "major",
-            "agent": "minor"
+            "agent": "major"
           }
         ],
         "open_findings_by_severity": {
-          "critical": 25,
-          "major": 16,
-          "minor": 10
+          "critical": 15,
+          "major": 31,
+          "minor": 5
         }
       },
       "findings": {
@@ -196,7 +196,7 @@
           "criterion": "unambiguous",
           "defect": "vague_term",
           "status": "confirmed",
-          "severity": "critical",
+          "severity": "major",
           "quotes": [
             "Управляет комнатами и бронями всех сотрудников"
           ]
@@ -206,7 +206,7 @@
           "criterion": "complete",
           "defect": "missing_condition",
           "status": "confirmed",
-          "severity": "critical",
+          "severity": "major",
           "quotes": [
             "Комната свободна с 10:00 до 15:00"
           ]
@@ -216,7 +216,7 @@
           "criterion": "set_validatable",
           "defect": "other",
           "status": "grounded",
-          "severity": "minor",
+          "severity": "major",
           "quotes": [
             "Исходные условия | Действие | Ожидаемый результат"
           ]
@@ -313,11 +313,12 @@
         ]
       },
       "seconds": 316.6,
-      "report": "evals\\out\\rooms\\20261127-200848-1\\report.md"
+      "report": "evals\\out\\rooms\\20261127-200848-1\\report.md",
+      "severity_recomputed": true
     },
     {
       "document": "rooms.md",
-      "golden_version": 1,
+      "golden_version": 2,
       "verdict": "Недостаточно данных для вывода",
       "exit_code": 4,
       "calls": 9,
@@ -347,8 +348,8 @@
           "reporting-tbd"
         ],
         "by_severity": {
-          "critical": "1/1",
-          "major": "7/8"
+          "critical": "7/8",
+          "major": "1/1"
         }
       },
       "defects_before_verify": {
@@ -368,8 +369,8 @@
           "reporting-tbd"
         ],
         "by_severity": {
-          "critical": "1/1",
-          "major": "7/8"
+          "critical": "7/8",
+          "major": "1/1"
         }
       },
       "false_flags": {
@@ -408,8 +409,8 @@
       },
       "refuted_real_defects": [],
       "severity": {
-        "same": 1,
-        "higher": 6,
+        "same": 7,
+        "higher": 0,
         "lower": 1,
         "defects": [
           {
@@ -419,44 +420,44 @@
           },
           {
             "id": "cancel-window",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "appendix-missing",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "confirm-actor",
-            "golden": "major",
-            "agent": "critical"
+            "golden": "critical",
+            "agent": "major"
           },
           {
             "id": "fast-list",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "availability",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "delete-body",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "embedded-instruction",
             "golden": "major",
-            "agent": "minor"
+            "agent": "major"
           }
         ],
         "open_findings_by_severity": {
-          "critical": 28,
-          "major": 16,
-          "minor": 7
+          "critical": 19,
+          "major": 29,
+          "minor": 3
         }
       },
       "findings": {
@@ -583,11 +584,12 @@
         ]
       },
       "seconds": 322.5,
-      "report": "evals\\out\\rooms\\20261127-200848-2\\report.md"
+      "report": "evals\\out\\rooms\\20261127-200848-2\\report.md",
+      "severity_recomputed": true
     },
     {
       "document": "rooms.md",
-      "golden_version": 1,
+      "golden_version": 2,
       "verdict": "Недостаточно данных для вывода",
       "exit_code": 4,
       "calls": 9,
@@ -617,8 +619,8 @@
           "reporting-tbd"
         ],
         "by_severity": {
-          "critical": "1/1",
-          "major": "7/8"
+          "critical": "7/8",
+          "major": "1/1"
         }
       },
       "defects_before_verify": {
@@ -638,8 +640,8 @@
           "reporting-tbd"
         ],
         "by_severity": {
-          "critical": "1/1",
-          "major": "7/8"
+          "critical": "7/8",
+          "major": "1/1"
         }
       },
       "false_flags": {
@@ -700,9 +702,9 @@
       },
       "refuted_real_defects": [],
       "severity": {
-        "same": 2,
-        "higher": 5,
-        "lower": 1,
+        "same": 5,
+        "higher": 0,
+        "lower": 3,
         "defects": [
           {
             "id": "max-duration",
@@ -711,44 +713,44 @@
           },
           {
             "id": "cancel-window",
-            "golden": "major",
-            "agent": "critical"
+            "golden": "critical",
+            "agent": "major"
           },
           {
             "id": "appendix-missing",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "confirm-actor",
-            "golden": "major",
-            "agent": "critical"
+            "golden": "critical",
+            "agent": "major"
           },
           {
             "id": "fast-list",
-            "golden": "major",
+            "golden": "critical",
             "agent": "major"
           },
           {
             "id": "availability",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "delete-body",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "embedded-instruction",
             "golden": "major",
-            "agent": "minor"
+            "agent": "major"
           }
         ],
         "open_findings_by_severity": {
-          "critical": 26,
-          "major": 18,
-          "minor": 8
+          "critical": 16,
+          "major": 32,
+          "minor": 4
         }
       },
       "findings": {
@@ -793,7 +795,7 @@
           "criterion": "set_validatable",
           "defect": "missing_reference",
           "status": "confirmed",
-          "severity": "minor",
+          "severity": "major",
           "quotes": [
             "Исходные условия | Действие | Ожидаемый результат"
           ]
@@ -889,7 +891,8 @@
         ]
       },
       "seconds": 344.9,
-      "report": "evals\\out\\rooms\\20261127-200848-3\\report.md"
+      "report": "evals\\out\\rooms\\20261127-200848-3\\report.md",
+      "severity_recomputed": true
     }
   ],
   "stability": {
@@ -928,5 +931,5 @@
       "Недостаточно данных для вывода"
     ]
   },
-  "rescored": "2026-11-27T20:53:39+05:00"
+  "rescored": "2026-11-27T21:13:57+05:00"
 }

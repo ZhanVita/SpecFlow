@@ -35,7 +35,8 @@ from specflow.models import (
     VerifyOutcome,
     VerifyResult,
 )
-from specflow.stages.verdict import OPEN, in_places, places, same_place
+from specflow.stages.severity import DefectClass, defect_class
+from specflow.stages.verdict import OPEN, in_places, n_findings, places, same_place
 
 
 def _by_place(findings: list[Finding]) -> list[Finding]:
@@ -494,6 +495,17 @@ def _counts_text(c) -> str:
     return f"критичных {c.critical}, существенных {c.major}, незначительных {c.minor}"
 
 
+CRITICAL_GROUPS = (
+    (DefectClass.contradictory, "Противоречивые формулировки"),
+    (DefectClass.unverifiable, "Непроверяемые формулировки"),
+    (DefectClass.incomplete, "Неполные формулировки"),
+)
+
+
+def _klass(f: Finding) -> DefectClass:
+    return defect_class(f.criterion_id, f.defect_type, f.origin, f.impact)
+
+
 def _summary(doc: SourceDocument, sl: SliceResult | None, rv: ReviewResult | None,
              sr: SetReviewResult | None = None, vr: VerifyResult | None = None) -> list[str]:
     kinds = Counter(b.kind for b in doc.blocks)
@@ -541,14 +553,20 @@ def _summary(doc: SourceDocument, sl: SliceResult | None, rv: ReviewResult | Non
         critical = sorted((f for f in live if f.severity == Severity.critical),
                           key=lambda f: (f.status != FindingStatus.confirmed, f.scope != "set", f.id))
         if critical:
-            out += [f"**Критичные дефекты** (непроверяемые, противоречивые, неполные формулировки): {len(critical)} "
-                    f"находок {in_places(places(critical))} документа; находки об одном месте стоят рядом.", ""]
-            critical = _by_place(critical)
-            for f in critical:
-                where = _req_refs(f) if f.requirement_ids else "набор"
-                out.append(f"- {f.id} ({where}, {criteria().name(f.criterion_id)}): {esc(f.explanation)} — "
-                           f"_{status_short(f)}_")
-            out.append("")
+            out += [f"**Критичные дефекты** (непроверяемые, противоречивые, неполные формулировки): "
+                    f"{n_findings(len(critical))} {in_places(places(critical))} документа. Критичным код считает противоречие, "
+                    "подтверждённое цитатами с обеих сторон, и непроверяемую или неполную формулировку, по которой "
+                    "до исправления нельзя написать тест «прошёл / не прошёл». Находки об одном месте стоят рядом.", ""]
+            for klass, title in CRITICAL_GROUPS:
+                group = [f for f in critical if _klass(f) == klass]
+                if not group:
+                    continue
+                out += [f"*{title}* — {n_findings(len(group))} {in_places(places(group))}:", ""]
+                for f in _by_place(group):
+                    where = _req_refs(f) if f.requirement_ids else "набор"
+                    out.append(f"- {f.id} ({where}, {criteria().name(f.criterion_id)}): {esc(f.explanation)} — "
+                               f"_{status_short(f)}_")
+                out.append("")
         else:
             out += ["**Критичных дефектов не найдено.**", ""]
     if doc.unreadable_pages:

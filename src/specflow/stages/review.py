@@ -38,6 +38,7 @@ from specflow.models import (
     CriterionStatus,
     DefectType,
     Finding,
+    FindingOrigin,
     FindingStatus,
     Impact,
     QuestionCandidate,
@@ -51,7 +52,7 @@ from specflow.models import (
     Span,
 )
 from specflow.prompts import load
-from specflow.stages.severity import severity
+from specflow.stages.severity import defect_class, severity
 from specflow.stages.slice import markers
 
 STAGE = "review"
@@ -336,7 +337,8 @@ def gate(doc: SourceDocument, batch: list[Requirement], answers: list[ReviewAnsw
                 contradicts_other_text=f.contradicts_other_text,
                 cosmetic_only=f.cosmetic_only,
             )
-            sev = severity(impact)
+            sev = severity(impact, defect_class(f.criterion.value, f.defect_type, FindingOrigin.review, impact),
+                           defect_type=f.defect_type)
             out.drafts.append(Draft(req, f, g.span, g.cross_place, sev, verify_reasons(doc, req, f, g, sev)))
             grounded[f.criterion.value] = grounded.get(f.criterion.value, 0) + 1
 

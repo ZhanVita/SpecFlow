@@ -7,7 +7,7 @@
   "runs": [
     {
       "document": "requirements-clean.pdf",
-      "golden_version": 2,
+      "golden_version": 3,
       "verdict": "Недостаточно данных для вывода",
       "exit_code": 4,
       "calls": 12,
@@ -38,8 +38,8 @@
           "unit-conversion"
         ],
         "by_severity": {
-          "critical": "2/3",
-          "major": "7/7"
+          "critical": "4/5",
+          "major": "5/5"
         }
       },
       "defects_before_verify": {
@@ -60,8 +60,8 @@
           "unit-conversion"
         ],
         "by_severity": {
-          "critical": "2/3",
-          "major": "7/7"
+          "critical": "4/5",
+          "major": "5/5"
         }
       },
       "false_flags": {
@@ -100,9 +100,9 @@
       },
       "refuted_real_defects": [],
       "severity": {
-        "same": 3,
-        "higher": 4,
-        "lower": 2,
+        "same": 9,
+        "higher": 0,
+        "lower": 0,
         "defects": [
           {
             "id": "error-status",
@@ -116,18 +116,18 @@
           },
           {
             "id": "push-limit-vs-reset",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "no-read-contract",
-            "golden": "major",
+            "golden": "critical",
             "agent": "critical"
           },
           {
             "id": "get-changes-state",
             "golden": "major",
-            "agent": "minor"
+            "agent": "major"
           },
           {
             "id": "prod-url-missing",
@@ -137,23 +137,23 @@
           {
             "id": "push-amount",
             "golden": "major",
-            "agent": "critical"
+            "agent": "major"
           },
           {
             "id": "test-section-placeholder",
             "golden": "major",
-            "agent": "minor"
+            "agent": "major"
           },
           {
             "id": "redelivery-total",
             "golden": "major",
-            "agent": "critical"
+            "agent": "major"
           }
         ],
         "open_findings_by_severity": {
-          "critical": 21,
-          "major": 18,
-          "minor": 10
+          "critical": 10,
+          "major": 35,
+          "minor": 4
         }
       },
       "findings": {
@@ -179,7 +179,7 @@
           "criterion": "complete",
           "defect": "missing_condition",
           "status": "confirmed",
-          "severity": "critical",
+          "severity": "major",
           "quotes": [
             "В расходы входят проведённые покупки."
           ]
@@ -189,7 +189,7 @@
           "criterion": "complete",
           "defect": "missing_reference",
           "status": "confirmed",
-          "severity": "critical",
+          "severity": "major",
           "quotes": [
             "Процессинг → сервис расходов: проведена покупка."
           ]
@@ -199,7 +199,7 @@
           "criterion": "complete",
           "defect": "missing_condition",
           "status": "confirmed",
-          "severity": "minor",
+          "severity": "major",
           "quotes": [
             "Расходы 48 500 ₸, порог 50 000 ₸"
           ]
@@ -209,7 +209,7 @@
           "criterion": "complete",
           "defect": "missing_value_or_unit",
           "status": "confirmed",
-          "severity": "critical",
+          "severity": "major",
           "quotes": [
             "Покупка 31 января в 23:58 на 4 000 ₸"
           ]
@@ -219,7 +219,7 @@
           "criterion": "appropriate",
           "defect": "design_detail",
           "status": "grounded",
-          "severity": "minor",
+          "severity": "major",
           "quotes": [
             "Controller | AlertsController"
           ]
@@ -384,9 +384,10 @@
         ]
       },
       "seconds": 365.8,
-      "report": "evals\\out\\requirements-pdf\\20261127-204529-1\\report.md"
+      "report": "evals\\out\\requirements-pdf\\20261127-204529-1\\report.md",
+      "severity_recomputed": true
     }
   ],
   "stability": {},
-  "rescored": "2026-11-27T20:53:40+05:00"
+  "rescored": "2026-11-27T21:13:57+05:00"
 }

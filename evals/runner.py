@@ -85,7 +85,7 @@ def run_many(name: str, runs: int, cache: bool) -> dict:
     return result
 
 
-def rescore(name: str) -> dict:
+def rescore(name: str, resettle: bool = False) -> dict:
     """Score the reports of the recorded runs again, with the current golden file."""
     results = ROOT / "results" / f"{name}.json"
     result = json.loads(results.read_text(encoding="utf-8"))
@@ -95,8 +95,9 @@ def rescore(name: str) -> dict:
     runs = []
     for old in result["runs"]:
         report = REPO / old["report"]
-        s = score(doc, json.loads(json_path(report).read_text(encoding="utf-8")), golden)
+        s = score(doc, json.loads(json_path(report).read_text(encoding="utf-8")), golden, resettle=resettle)
         s["seconds"], s["report"] = old.get("seconds"), old["report"]
+        s["severity_recomputed"] = resettle
         runs.append(s)
     result.update(runs=runs, stability=stability(runs),
                   rescored=datetime.now().astimezone().isoformat(timespec="seconds"))
@@ -162,10 +163,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cache", action="store_true", help="reuse cached model calls (default: off)")
     parser.add_argument("--score", type=Path, help="score this report.json instead of running")
     parser.add_argument("--rescore", action="store_true", help="score the recorded runs again with the current golden file")
+    parser.add_argument("--resettle", action="store_true", help="with --rescore: recompute severity with the current code")
     args = parser.parse_args(argv)
     if args.rescore:
         for name in args.names:
-            rescore(name)
+            rescore(name, args.resettle)
             print(f"{name}: rescored")
         return 0
     if args.score:

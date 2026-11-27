@@ -44,7 +44,7 @@ from specflow.models import (
 from specflow.prompts import load
 from specflow.stages.review import FULL_CONTEXT_CHARS
 from specflow.stages.setreview import Passage
-from specflow.stages.severity import severity
+from specflow.stages.severity import finding_severity
 from specflow.stages.slice import render_blocks
 from specflow.stages.verdict import OPEN
 
@@ -132,14 +132,8 @@ def _distinct(spans: list[Span]) -> bool:
 
 
 def resettle(f: Finding) -> Finding:
-    """Severity from the impact facts and what verification established."""
-    two_sided = f.status == FindingStatus.confirmed and f.verification is not None and f.verification.two_sided
-    f.severity = severity(
-        f.impact,
-        contradiction_confirmed=two_sided and f.claims_contradiction,
-        unfulfilled_obligation=f.origin == FindingOrigin.set_gap,
-        broken_trace=f.origin == FindingOrigin.set_trace,
-    )
+    """Severity from the defect class, the impact facts and what verification established."""
+    f.severity = finding_severity(f)
     return f
 
 
