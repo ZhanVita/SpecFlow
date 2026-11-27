@@ -270,3 +270,27 @@ def test_question_call_can_be_switched_off_in_settings(tmp_path):
     assert load_settings(env).question_call is False
     env.write_text("", encoding="utf-8")
     assert load_settings(env).question_call is True
+
+
+# --- duplicates and trace findings ---------------------------------------------------------------
+
+def test_trace_findings_are_not_question_sources():
+    from test_setreview import gated, set_answer, trace_rows
+    from specflow.stages import setreview as sr
+
+    g = gated(set_answer(trace=trace_rows([r.id for r in REQS])))
+    trace = [f for f in sr.number(DOCUMENT, REQS, sr.trace_drafts(REQS, g.trace))]
+    trace[0].status = FindingStatus.unverified
+    trace[0].verification = Verification(outcome=VerifyOutcome.inconclusive, reason="r")
+    assert trace[0].id not in qs.collect(REQS, [], trace).items
+
+
+def test_fix_first_lists_each_place_once_and_counts_places():
+    from specflow.stages.verdict import fix_first, places
+
+    a = review_finding("F-001", sev=Severity.critical)
+    b = review_finding("F-002", quote="within 3 days", sev=Severity.critical)  # overlaps F-001
+    c = review_finding("F-003", quote="refunded within 5 days", sev=Severity.critical)
+    assert places([a, b, c]) == 2
+    listed = fix_first([a, b, c])
+    assert len(listed) == 2 and listed[0].startswith("R-002") and "F-002" not in " ".join(listed)

@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from specflow.criteria import criteria
-from specflow.models import Finding, FindingStatus, RequirementReview, Severity, Verdict, VerdictDecision
+from specflow.models import Finding, FindingOrigin, FindingStatus, RequirementReview, Severity, Verdict, VerdictDecision
 
 OPEN = {FindingStatus.grounded, FindingStatus.confirmed, FindingStatus.unverified}
 SEVERITY_ORDER = {Severity.critical: 0, Severity.major: 1, Severity.minor: 2}
@@ -79,7 +79,7 @@ def decide(findings: list[Finding], coverage: Coverage) -> Verdict:
     if critical:
         return Verdict(
             decision=VerdictDecision.blocked,
-            reasons=[f"Подтверждённых критичных дефектов: {len(critical)}."] + notes,
+            reasons=[f"Подтверждённых критичных дефектов: {len(critical)} в {places(critical)} местах документа."] + notes,
             fix_first=fix,
         )
     majors = [f for f in open_findings if f.severity == Severity.major]
@@ -97,13 +97,38 @@ def decide(findings: list[Finding], coverage: Coverage) -> Verdict:
     )
 
 
+def same_place(a: Finding, b: Finding) -> bool:
+    """Two findings cite an overlapping passage. Trace findings cite every
+    requirement they name, so they never count as the same place."""
+    if FindingOrigin.set_trace in (a.origin, b.origin):
+        return False
+    return any(x.block_id == y.block_id and x.start < y.end and y.start < x.end for x in a.evidence for y in b.evidence)
+
+
+def places(findings: list[Finding]) -> int:
+    """How many distinct places the findings point at: groups of findings
+    linked by overlapping evidence."""
+    groups: list[list[Finding]] = []
+    for f in findings:
+        hit = [g for g in groups if any(same_place(f, o) for o in g)]
+        merged = [f] + [o for g in hit for o in g]
+        groups = [g for g in groups if g not in hit] + [merged]
+    return len(groups)
+
+
 def fix_first(findings: list[Finding], limit: int = 5) -> list[str]:
     ranked = sorted(
         (f for f in findings if f.severity in (Severity.critical, Severity.major)),
         key=lambda f: (SEVERITY_ORDER[f.severity], f.status != FindingStatus.confirmed, f.scope != "set", f.id),
     )
+    chosen: list[Finding] = []
+    for f in ranked:
+        if len(chosen) >= limit:
+            break
+        if not any(same_place(f, c) for c in chosen):
+            chosen.append(f)
     out = []
-    for f in ranked[:limit]:
+    for f in chosen:
         ids = f.requirement_ids
         where = ", ".join(ids[:3]) + (f" и ещё {len(ids) - 3}" if len(ids) > 3 else "") if ids else "набор"
         if f.scope == "set":

@@ -6,7 +6,8 @@ what comes back.
 Sources:
 - question candidates drafted by the review, with grounded evidence;
 - open set conflicts and gaps (the set review's decisions to ask about);
-- every inconclusive verification;
+- every inconclusive verification, except on trace findings (they describe
+  the document's structure; a question about them is addressed to nobody);
 - every criterion the review could not judge, with the concrete missing fact.
 
 The call returns source ids, not quotes: a question's evidence is the union of
@@ -174,6 +175,8 @@ def collect(requirements: list[Requirement], reviews: list[RequirementReview], f
     for f in findings:
         if f.status not in OPEN:
             continue
+        if f.origin == FindingOrigin.set_trace:
+            continue  # about the document's structure; questions about it are addressed to nobody (D11)
         inconclusive = f.verification is not None and f.verification.outcome == VerifyOutcome.inconclusive
         decision = f.origin in (FindingOrigin.set_conflict, FindingOrigin.set_gap)
         if not (inconclusive or decision):

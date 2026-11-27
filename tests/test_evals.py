@@ -162,3 +162,11 @@ def test_stability_uses_run_independent_keys(golden):
                                     finding("F-008", "Library", "complete")]), golden)
     st = stability([a, b])
     assert st["block_criterion"]["mean"] == 0.5 and st["defects_hit_in_every_run"] == ["fee-table"]
+
+
+def test_severity_agreement_compares_the_highest_hit_with_the_golden(golden):
+    hi = finding("S-001", "at most 5 books at a time", "set_consistent", quotes=["at most 7 books during an exam week"])
+    hi["severity"] = "major"
+    s = score(DOC, report(set_findings=[hi]), golden)
+    assert s["severity"]["lower"] == 1 and s["severity"]["defects"] == [{"id": "limits", "golden": "critical", "agent": "major"}]
+    assert s["severity"]["open_findings_by_severity"]["major"] == 1

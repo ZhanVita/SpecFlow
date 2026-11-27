@@ -35,7 +35,19 @@ from specflow.models import (
     VerifyOutcome,
     VerifyResult,
 )
-from specflow.stages.verdict import OPEN
+from specflow.stages.verdict import OPEN, places, same_place
+
+
+def _by_place(findings: list[Finding]) -> list[Finding]:
+    """Keep the order, but move each finding next to the first one about the same place."""
+    out: list[Finding] = []
+    for f in findings:
+        at = next((i for i in range(len(out) - 1, -1, -1) if same_place(f, out[i])), None)
+        if at is None:
+            out.append(f)
+        else:
+            out.insert(at + 1, f)
+    return out
 from specflow.report.render import FORMAT_NAMES, ISSUE_NAMES, KIND_NAMES, _when, cell, esc
 
 HEADINGS = (
@@ -527,7 +539,9 @@ def _summary(doc: SourceDocument, sl: SliceResult | None, rv: ReviewResult | Non
         critical = sorted((f for f in live if f.severity == Severity.critical),
                           key=lambda f: (f.status != FindingStatus.confirmed, f.scope != "set", f.id))
         if critical:
-            out += ["**Критичные дефекты** (непроверяемые, противоречивые, неполные формулировки):", ""]
+            out += [f"**Критичные дефекты** (непроверяемые, противоречивые, неполные формулировки): {len(critical)} "
+                    f"находок в {places(critical)} местах документа; находки об одном месте стоят рядом.", ""]
+            critical = _by_place(critical)
             for f in critical:
                 where = _req_refs(f) if f.requirement_ids else "набор"
                 out.append(f"- {f.id} ({where}, {criteria().name(f.criterion_id)}): {esc(f.explanation)} — "

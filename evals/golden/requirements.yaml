@@ -13,7 +13,12 @@
 # This file is the only place sample terms may appear.
 
 document: requirements.md
-version: 1
+version: 2
+# v2 (after the first eval runs): forbidden-vs-not-found moved from required to
+# acceptable. The document states 404 for a foreign card as an explicit special
+# rule; the verifier refuted the "conflicts with 403" reading in all four runs,
+# and on rereading that refutation is right. What remains (403 listed, never
+# used) is debatable, not a required defect.
 
 requirements:
   # Every statement a tester or developer depends on. Recall of the slice.
@@ -99,12 +104,6 @@ required:
     criteria: [unambiguous, complete]
     severity: major
 
-  - id: forbidden-vs-not-found
-    note: "The 403 section says a foreign card gets 404."
-    anchors: ["Для чужой карты возвращается 404, как и для отсутствующей карты."]
-    criteria: [unambiguous, set_consistent, complete]
-    severity: minor
-
   - id: test-section-placeholder
     note: "The testing requirements section holds only a placeholder."
     anchors: ["заполняются тестировщиками"]
@@ -118,6 +117,8 @@ required:
     severity: major
 
 acceptable:
+  - id: forbidden-vs-not-found
+    anchors: ["Для чужой карты возвращается 404, как и для отсутствующей карты."]
   - id: nfr-event
     anchors: ["Сервис передаёт push на отправку в течение минуты после получения события."]
   - id: refund-details

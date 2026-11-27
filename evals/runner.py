@@ -85,10 +85,32 @@ def run_many(name: str, runs: int, cache: bool) -> dict:
     return result
 
 
+def rescore(name: str) -> dict:
+    """Score the reports of the recorded runs again, with the current golden file."""
+    results = ROOT / "results" / f"{name}.json"
+    result = json.loads(results.read_text(encoding="utf-8"))
+    path, golden_name = DOCUMENTS[name]
+    doc = _doc(path)
+    golden = load_golden(ROOT / "golden" / f"{golden_name}.yaml")
+    runs = []
+    for old in result["runs"]:
+        report = REPO / old["report"]
+        s = score(doc, json.loads(json_path(report).read_text(encoding="utf-8")), golden)
+        s["seconds"], s["report"] = old.get("seconds"), old["report"]
+        runs.append(s)
+    result.update(runs=runs, stability=stability(runs),
+                  rescored=datetime.now().astimezone().isoformat(timespec="seconds"))
+    results.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    (ROOT / "results" / f"{name}.md").write_text(summary(result), encoding="utf-8")
+    return result
+
+
 def summary(result: dict) -> str:
     runs = result["runs"]
     lines = [f"# {result['name']}: {result['document']} against {result['golden']}", "",
-             f"Recorded {result['recorded']}; {len(runs)} run(s), cache {'on' if result['cache'] else 'off'}.", "",
+             f"Recorded {result['recorded']}; {len(runs)} run(s), cache {'on' if result['cache'] else 'off'}; "
+             f"golden version {runs[0]['golden_version'] if runs else '—'}"
+             + (f", rescored {result['rescored']}" if result.get("rescored") else "") + ".", "",
              "| Metric | " + " | ".join(f"run {i}" for i in range(1, len(runs) + 1)) + " |",
              "| :--- |" + " :--- |" * len(runs)]
 
@@ -106,6 +128,8 @@ def summary(result: dict) -> str:
     row("Defect recall before verification", lambda s: s["defects_before_verify"]["recall"])
     row("Found under another criterion", lambda s: ", ".join(s["defects"]["wrong_criterion"]) or "—")
     row("Missed", lambda s: ", ".join(s["defects"]["missed"]) or "—")
+    row("Open findings by severity", lambda s: ", ".join(f"{k} {v}" for k, v in s["severity"]["open_findings_by_severity"].items()))
+    row("Severity vs golden (same / higher / lower)", lambda s: f"{s['severity']['same']} / {s['severity']['higher']} / {s['severity']['lower']}")
     row("False flags (clean + traps)", lambda s: s["false_flags"]["count"])
     row("False flags before verification", lambda s: s["false_flags_before_verify"]["count"])
     row("Real defects refuted by the verifier", lambda s: ", ".join(s["refuted_real_defects"]) or "—")
@@ -137,7 +161,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--cache", action="store_true", help="reuse cached model calls (default: off)")
     parser.add_argument("--score", type=Path, help="score this report.json instead of running")
+    parser.add_argument("--rescore", action="store_true", help="score the recorded runs again with the current golden file")
     args = parser.parse_args(argv)
+    if args.rescore:
+        for name in args.names:
+            rescore(name)
+            print(f"{name}: rescored")
+        return 0
     if args.score:
         for name in args.names:
             print(json.dumps(score_report(name, args.score), ensure_ascii=False, indent=2))

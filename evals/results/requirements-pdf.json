@@ -1,0 +1,392 @@
+{
+  "name": "requirements-pdf",
+  "document": "requirements-clean.pdf",
+  "golden": "requirements.yaml",
+  "cache": false,
+  "recorded": "2026-11-27T20:51:35+05:00",
+  "runs": [
+    {
+      "document": "requirements-clean.pdf",
+      "golden_version": 2,
+      "verdict": "Недостаточно данных для вывода",
+      "exit_code": 4,
+      "calls": 12,
+      "cache_hits": 0,
+      "input_tokens": 82689,
+      "output_tokens": 53490,
+      "requirements": {
+        "extracted": 57,
+        "golden": 29,
+        "recall": 1.0,
+        "missed": []
+      },
+      "defects": {
+        "recall": 0.9,
+        "hit": [
+          "error-status",
+          "month-boundary",
+          "push-limit-vs-reset",
+          "no-read-contract",
+          "get-changes-state",
+          "prod-url-missing",
+          "push-amount",
+          "test-section-placeholder",
+          "redelivery-total"
+        ],
+        "wrong_criterion": [],
+        "missed": [
+          "unit-conversion"
+        ],
+        "by_severity": {
+          "critical": "2/3",
+          "major": "7/7"
+        }
+      },
+      "defects_before_verify": {
+        "recall": 0.9,
+        "hit": [
+          "error-status",
+          "month-boundary",
+          "push-limit-vs-reset",
+          "no-read-contract",
+          "get-changes-state",
+          "prod-url-missing",
+          "push-amount",
+          "test-section-placeholder",
+          "redelivery-total"
+        ],
+        "wrong_criterion": [],
+        "missed": [
+          "unit-conversion"
+        ],
+        "by_severity": {
+          "critical": "2/3",
+          "major": "7/7"
+        }
+      },
+      "false_flags": {
+        "count": 1,
+        "clean": [
+          {
+            "anchor": "По умолчанию уведомление выключено.",
+            "id": "S-003",
+            "criterion": "ranked",
+            "defect": "other",
+            "status": "grounded",
+            "severity": "minor",
+            "quotes": [
+              "Ф-1. Держатель активной карты KZT задаёт целый порог от 1 000 до 1 000 000 ₸ включительно. По умолчанию уведомление выкл"
+            ]
+          }
+        ],
+        "traps": []
+      },
+      "false_flags_before_verify": {
+        "count": 1,
+        "clean": [
+          {
+            "anchor": "По умолчанию уведомление выключено.",
+            "id": "S-003",
+            "criterion": "ranked",
+            "defect": "other",
+            "status": "grounded",
+            "severity": "minor",
+            "quotes": [
+              "Ф-1. Держатель активной карты KZT задаёт целый порог от 1 000 до 1 000 000 ₸ включительно. По умолчанию уведомление выкл"
+            ]
+          }
+        ],
+        "traps": []
+      },
+      "refuted_real_defects": [],
+      "severity": {
+        "same": 3,
+        "higher": 4,
+        "lower": 2,
+        "defects": [
+          {
+            "id": "error-status",
+            "golden": "critical",
+            "agent": "critical"
+          },
+          {
+            "id": "month-boundary",
+            "golden": "critical",
+            "agent": "critical"
+          },
+          {
+            "id": "push-limit-vs-reset",
+            "golden": "major",
+            "agent": "critical"
+          },
+          {
+            "id": "no-read-contract",
+            "golden": "major",
+            "agent": "critical"
+          },
+          {
+            "id": "get-changes-state",
+            "golden": "major",
+            "agent": "minor"
+          },
+          {
+            "id": "prod-url-missing",
+            "golden": "major",
+            "agent": "major"
+          },
+          {
+            "id": "push-amount",
+            "golden": "major",
+            "agent": "critical"
+          },
+          {
+            "id": "test-section-placeholder",
+            "golden": "major",
+            "agent": "minor"
+          },
+          {
+            "id": "redelivery-total",
+            "golden": "major",
+            "agent": "critical"
+          }
+        ],
+        "open_findings_by_severity": {
+          "critical": 21,
+          "major": 18,
+          "minor": 10
+        }
+      },
+      "findings": {
+        "open": 49,
+        "trace": 3,
+        "unexpected": 7,
+        "per_required_defect": {
+          "unit-conversion": 0,
+          "error-status": 7,
+          "month-boundary": 4,
+          "push-limit-vs-reset": 3,
+          "no-read-contract": 3,
+          "get-changes-state": 1,
+          "prod-url-missing": 2,
+          "push-amount": 2,
+          "test-section-placeholder": 1,
+          "redelivery-total": 1
+        }
+      },
+      "unexpected": [
+        {
+          "id": "F-003",
+          "criterion": "complete",
+          "defect": "missing_condition",
+          "status": "confirmed",
+          "severity": "critical",
+          "quotes": [
+            "В расходы входят проведённые покупки."
+          ]
+        },
+        {
+          "id": "F-008",
+          "criterion": "complete",
+          "defect": "missing_reference",
+          "status": "confirmed",
+          "severity": "critical",
+          "quotes": [
+            "Процессинг → сервис расходов: проведена покупка."
+          ]
+        },
+        {
+          "id": "F-018",
+          "criterion": "complete",
+          "defect": "missing_condition",
+          "status": "confirmed",
+          "severity": "minor",
+          "quotes": [
+            "Расходы 48 500 ₸, порог 50 000 ₸"
+          ]
+        },
+        {
+          "id": "F-020",
+          "criterion": "complete",
+          "defect": "missing_value_or_unit",
+          "status": "confirmed",
+          "severity": "critical",
+          "quotes": [
+            "Покупка 31 января в 23:58 на 4 000 ₸"
+          ]
+        },
+        {
+          "id": "F-025",
+          "criterion": "appropriate",
+          "defect": "design_detail",
+          "status": "grounded",
+          "severity": "minor",
+          "quotes": [
+            "Controller | AlertsController"
+          ]
+        },
+        {
+          "id": "F-032",
+          "criterion": "complete",
+          "defect": "missing_condition",
+          "status": "confirmed",
+          "severity": "major",
+          "quotes": [
+            "result | string | OK / ERROR | Исход сохранения | —"
+          ]
+        },
+        {
+          "id": "S-011",
+          "criterion": "modifiable",
+          "defect": "missing_reference",
+          "status": "confirmed",
+          "severity": "minor",
+          "quotes": [
+            "2. Проверить принадлежность карты клиенту."
+          ]
+        }
+      ],
+      "evidence_gate_pass_share": 0.982,
+      "questions": {
+        "asked": 31,
+        "golden": 8,
+        "covered": [
+          "q-month",
+          "q-push-after-change",
+          "q-error-status",
+          "q-read",
+          "q-push-amount",
+          "q-refund",
+          "q-prod-url"
+        ],
+        "coverage": 0.875
+      },
+      "reflagged": [
+        {
+          "block": "b0048",
+          "text": "Sequence-диаграммы, предусмотрены взаимодействия систем, компонентов и решений | Да / Нет / Не требуется | Да / Нет / Не",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0049",
+          "text": "Требование покрывает спецификацию UX/UI дизайна | Да / Нет / Не требуется | Да / Нет / Не требуется | ",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0050",
+          "text": "Реализация задачи/проекта предусматривает схему отката решений | Да / Нет / Не требуется | Да / Нет / Не требуется | При",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0051",
+          "text": "Требование может быть протестировано | Да / Нет | Да / Нет | ",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0052",
+          "text": "Требование предусматривает модель данных или поток, содержит описание | Да / Нет / Не требуется | Да / Нет / Не требуетс",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0054",
+          "text": "Требование содержит архитектуру и согласовано с архитекторами | Да / Нет / Не требуется | Да / Нет / Не требуется | Для ",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0055",
+          "text": "Все изменения, влияющие на иные продукты/системы в требовании, согласованы с ответственными лицами | Да / Нет / Не требу",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0058",
+          "text": "Требование носит интеграционный характер и имеет четкую постановку реализации интеграционного взаимодействия | Да / Нет ",
+          "golden_requirement": false
+        }
+      ],
+      "keys": {
+        "block_criterion": [
+          "b0016:set_comprehensible",
+          "b0018:set_complete",
+          "b0018:unambiguous",
+          "b0023:ranked",
+          "b0024:complete",
+          "b0024:set_complete",
+          "b0024:set_consistent",
+          "b0024:unambiguous",
+          "b0025:set_consistent",
+          "b0025:unambiguous",
+          "b0026:unambiguous",
+          "b0028:complete",
+          "b0028:unambiguous",
+          "b0030:unambiguous",
+          "b0030:verifiable",
+          "b0032:complete",
+          "b0032:unambiguous",
+          "b0034:complete",
+          "b0034:set_complete",
+          "b0034:unambiguous",
+          "b0037:set_validatable",
+          "b0040:complete",
+          "b0040:singular",
+          "b0041:complete",
+          "b0041:unambiguous",
+          "b0067:complete",
+          "b0068:appropriate",
+          "b0069:complete",
+          "b0070:appropriate",
+          "b0072:complete",
+          "b0072:set_complete",
+          "b0081:modifiable",
+          "b0082:complete",
+          "b0084:complete",
+          "b0084:set_complete",
+          "b0088:modifiable",
+          "b0096:unambiguous",
+          "b0103:unambiguous",
+          "b0105:complete",
+          "b0106:unambiguous",
+          "b0107:complete",
+          "b0110:unambiguous",
+          "b0111:set_consistent",
+          "b0111:unambiguous",
+          "b0115:unambiguous"
+        ],
+        "block": [
+          "b0016",
+          "b0018",
+          "b0023",
+          "b0024",
+          "b0025",
+          "b0026",
+          "b0028",
+          "b0030",
+          "b0032",
+          "b0034",
+          "b0037",
+          "b0040",
+          "b0041",
+          "b0067",
+          "b0068",
+          "b0069",
+          "b0070",
+          "b0072",
+          "b0081",
+          "b0082",
+          "b0084",
+          "b0088",
+          "b0096",
+          "b0103",
+          "b0105",
+          "b0106",
+          "b0107",
+          "b0110",
+          "b0111",
+          "b0115"
+        ]
+      },
+      "seconds": 365.8,
+      "report": "evals\\out\\requirements-pdf\\20261127-204529-1\\report.md"
+    }
+  ],
+  "stability": {},
+  "rescored": "2026-11-27T20:53:40+05:00"
+}

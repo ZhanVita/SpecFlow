@@ -173,6 +173,29 @@ def _recall(golden: Golden, findings: list[dict], statuses: set[str]) -> dict:
             "by_severity": {k: f"{v[0]}/{v[1]}" for k, v in sorted(by_sev.items())}}
 
 
+RANK = {"minor": 0, "major": 1, "critical": 2}
+
+
+def _severity(golden: Golden, findings: list[dict]) -> dict:
+    """For each required defect that was hit: the highest severity among its
+    open findings against the golden severity."""
+    pool = [f for f in findings if f["status"] in OPEN]
+    same = higher = lower = 0
+    rows = []
+    for item in golden.required:
+        on = [f for f in pool if touches(f, item) and criterion_fits(f, item)]
+        if not on or not item.severity:
+            continue
+        got = max((f["severity"] for f in on), key=RANK.get)
+        diff = RANK[got] - RANK[item.severity]
+        same += diff == 0
+        higher += diff > 0
+        lower += diff < 0
+        rows.append({"id": item.id, "golden": item.severity, "agent": got})
+    counts = {k: sum(1 for f in pool if f["severity"] == k) for k in ("critical", "major", "minor")}
+    return {"same": same, "higher": higher, "lower": lower, "defects": rows, "open_findings_by_severity": counts}
+
+
 def _false_flags(golden: Golden, findings: list[dict], statuses: set[str]) -> dict:
     pool = [f for f in findings if f["status"] in statuses]
     clean = [{"anchor": item.anchors[0], **_brief(f)} for item in golden.clean for f in pool if touches(f, item)]
@@ -231,6 +254,7 @@ def score(doc: SourceDocument, report: dict, golden: Golden) -> dict[str, Any]:
         "false_flags": _false_flags(golden, findings, OPEN),
         "false_flags_before_verify": _false_flags(golden, findings, BEFORE_VERIFY),
         "refuted_real_defects": refuted_real,
+        "severity": _severity(golden, findings),
         "findings": {"open": len(open_findings), "trace": len(trace), "unexpected": len(unexpected),
                      "per_required_defect": per_defect},
         "unexpected": unexpected,
