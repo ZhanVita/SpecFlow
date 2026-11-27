@@ -50,7 +50,7 @@ class OpenAIBackend:
         self.model = model or DEFAULT_MODEL
         self._key = api_key
         self.capabilities = Capabilities(
-            native_schema=True, reports_usage=True, reports_model_version=True, default_concurrency=4
+            native_schema=True, reports_usage=True, reports_model_version=True, default_concurrency=8
         )
         self._client = openai.AsyncOpenAI(
             api_key=api_key,

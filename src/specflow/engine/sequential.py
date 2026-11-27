@@ -172,9 +172,11 @@ async def _review(doc: SourceDocument, ctx: RunContext, settings: Settings) -> R
         batches, set_calls = len(plan_batches(reqs)), len(set_groups(reqs))
         ctx.scheduler.ensure_time(batches + set_calls, stage="review+setreview",
                                   seconds_per_call=max(150.0, SET_SECONDS_PER_CALL * set_calls / (batches + set_calls)))
-    review, setreview = await asyncio.gather(
-        run_review(doc, state.slice.requirements, ctx.scheduler),
+    # Set review goes first so its calls (the longest of the run) take slots
+    # before the review batches.
+    setreview, review = await asyncio.gather(
         run_setreview(doc, state.slice, ctx.scheduler),
+        run_review(doc, state.slice.requirements, ctx.scheduler),
         return_exceptions=True,
     )
     fatal = next((r for r in (review, setreview) if isinstance(r, FatalModelError)), None)

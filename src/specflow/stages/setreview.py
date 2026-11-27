@@ -236,6 +236,9 @@ def render_inventory(doc: SourceDocument, requirements: list[Requirement]) -> st
 
 
 def build_prompt(doc: SourceDocument, sl: SliceResult, trace_ids: list[str], *, trace_only: bool) -> str:
+    """The same stable prefix for every call (task, criteria, document,
+    inventory); the last part says what this call does: the set review without
+    the trace, or the trace for the listed requirements only."""
     prompt = load("setreview")
     blocks = context_blocks(doc, sl)
     ids = {b.id for b in blocks if b.kind != BlockKind.heading and b.text.strip()}
@@ -244,10 +247,11 @@ def build_prompt(doc: SourceDocument, sl: SliceResult, trace_ids: list[str], *, 
         "Set criteria:\n\n" + render_criteria(),
         "<document>\n" + render_blocks(blocks, ids) + "\n</document>",
         f"Requirement inventory ({len(sl.requirements)}):\n\n" + render_inventory(doc, sl.requirements),
-        f"Trace these requirements ({len(trace_ids)}): " + ", ".join(trace_ids),
     ]
     if trace_only:
-        parts.append(prompt["trace_only"])
+        parts += [f"Trace these requirements ({len(trace_ids)}): " + ", ".join(trace_ids), prompt["trace_only"]]
+    else:
+        parts.append(prompt["no_trace"])
     return "\n\n".join(parts)
 
 
@@ -516,8 +520,9 @@ def groups(requirements: list[Requirement], size: int | None = None) -> list[lis
 
 
 async def _call(doc: SourceDocument, sl: SliceResult, scheduler: Scheduler, system: str, group: list[Requirement],
-                n: int, trace_only: bool) -> tuple[list[SetAnswer], list[str], str | None]:
-    """The group's answers, notes, and the failure if the call failed."""
+                name: str, trace_only: bool) -> tuple[list[SetAnswer], list[str], str | None]:
+    """One call's answers, notes, and the failure if the call failed. A trace
+    call that leaves out requirements gets one repair for the missing ones."""
     ids = [r.id for r in group]
     answers: list[SetAnswer] = []
     notes: list[str] = []
@@ -526,9 +531,9 @@ async def _call(doc: SourceDocument, sl: SliceResult, scheduler: Scheduler, syst
                                  prompt=build_prompt(doc, sl, ids, trace_only=trace_only),
                                  output=SetAnswer, max_output_tokens=MAX_OUTPUT_TOKENS)
         answers.append(first.value)
-        notes += [f"проверка набора, группа {n}: {note}" for note in first.notes]
+        notes += [f"проверка набора, {name}: {note}" for note in first.notes]
         returned = {row.requirement_id for row in first.value.trace}
-        missing = [i for i in ids if i not in returned]
+        missing = [i for i in ids if i not in returned] if trace_only else []
         if missing:
             second = await structured(scheduler, stage=STAGE, system=system,
                                       prompt=build_prompt(doc, sl, missing, trace_only=True),
@@ -538,23 +543,29 @@ async def _call(doc: SourceDocument, sl: SliceResult, scheduler: Scheduler, syst
         raise
     except StageError as exc:
         failure = f"{exc.failure.value}: {exc.detail[:200]}"
-        if answers:  # the main answer came; only the trace repair failed
-            notes.append(f"проверка набора, группа {n}, повтор трассировки: {failure}")
+        if answers:  # the answer came; only the trace repair failed
+            notes.append(f"проверка набора, {name}, повтор: {failure}")
             return answers, notes, None
         return answers, notes, failure
     return answers, notes, None
 
 
 async def run_setreview(doc: SourceDocument, sl: SliceResult, scheduler: Scheduler) -> SetReviewResult:
+    """The main call (conflicts, gaps, issues) and the trace calls run in
+    parallel: the trace table is most of the output, and in one call it made
+    set review the longest call of the run."""
     requirements = sl.requirements
     if not requirements:
         return SetReviewResult(done=True, findings=[], criterion_results=criterion_results([], {}, set()))
     system = load("setreview")["system"]
-    planned = groups(requirements)
-    scheduler.ensure_capacity(len(planned), stage=STAGE)
-    scheduler.ensure_time(len(planned), stage=STAGE, seconds_per_call=SECONDS_PER_CALL)
+    trace_groups = groups(requirements)
+    calls = [("основной вызов", [], False)] + [
+        (f"трассировка {n}" if len(trace_groups) > 1 else "трассировка", g, True) for n, g in enumerate(trace_groups, 1)
+    ]
+    scheduler.ensure_capacity(len(calls), stage=STAGE)
+    scheduler.ensure_time(len(calls), stage=STAGE, seconds_per_call=SECONDS_PER_CALL)
     settled = await asyncio.gather(
-        *(_call(doc, sl, scheduler, system, g, n, trace_only=n > 1) for n, g in enumerate(planned, 1)),
+        *(_call(doc, sl, scheduler, system, g, name, trace_only=t) for name, g, t in calls),
         return_exceptions=True,
     )
     fatal = next((s for s in settled if isinstance(s, FatalModelError)), None)
@@ -565,19 +576,24 @@ async def run_setreview(doc: SourceDocument, sl: SliceResult, scheduler: Schedul
     degraded: list[str] = []
     unchecked: dict[str, str] = {}
     trace_ids: list[str] = []
-    for n, (group, item) in enumerate(zip(planned, settled), 1):
+    for (name, group, trace_only), item in zip(calls, settled):
         if isinstance(item, BaseException):
             item = ([], [], f"{type(item).__name__}: {str(item)[:200]}")
         got, notes, failure = item
         degraded += notes
         if failure is not None:
-            degraded.append(f"проверка набора, группа {n}: {failure}")
-            if n == 1:
+            degraded.append(f"проверка набора, {name}: {failure}")
+            if not trace_only:
                 for scope in (Scope.conflicts, Scope.gaps, Scope.issues):
                     unchecked[scope.value] = "ответ модели не получен"
             continue
-        answers += got
-        trace_ids += [r.id for r in group]
+        if trace_only:
+            # only the trace part counts from a trace call
+            answers += [a.model_copy(update={"conflicts": [], "gaps": [], "issues": [], "cannot_judge": [],
+                                             "scopes_unchecked": [], "comparisons": []}) for a in got]
+            trace_ids += [r.id for r in group]
+        else:
+            answers += [a.model_copy(update={"trace": []}) for a in got]
 
     gated = gate(doc, requirements, answers, trace_ids)
     for scope, reason in gated.unchecked.items():
@@ -602,6 +618,6 @@ async def run_setreview(doc: SourceDocument, sl: SliceResult, scheduler: Schedul
         comparisons_attempted=gated.comparisons,
         scopes_unchecked=scopes,
         rejected=gated.rejected,
-        groups=len(planned),
+        groups=len(calls),
         degraded=degraded,
     )

@@ -205,12 +205,34 @@ def trace_ids(request):
     return re.search(r"Trace these requirements \(\d+\): (.*)", request.prompt).group(1).split(", ")
 
 
+def is_trace(request):
+    return "Only the `trace` part" in request.prompt
+
+
+def set_calls(main, trace=lambda ids: trace_rows(ids, acceptance="not_applicable")):
+    """Script for set review: the main call answers from `main` in order; each
+    trace call answers with `trace(ids)` for the ids it lists."""
+    queue = list(main)
+
+    def respond(request):
+        if is_trace(request):
+            return ok(set_answer(trace=trace(trace_ids(request))))
+        entry = queue.pop(0)
+        return entry(request) if callable(entry) else entry
+
+    return [respond] * (len(queue) + 6)
+
+
 def test_missing_trace_rows_get_one_repair_then_become_an_unchecked_scope():
-    first = ok(set_answer(trace=trace_rows(["R-001", "R-002"])))
-    backend = FakeBackend({"setreview": [first, lambda req: ok(set_answer(trace=trace_rows(trace_ids(req)[:1])))]})
+    seen = []
+
+    def trace(ids):
+        seen.append(ids)
+        return trace_rows(ids[:2] if len(seen) == 1 else ids[:1])
+
+    backend = FakeBackend({"setreview": set_calls([ok(set_answer(trace=[]))], trace=trace)})
     result = asyncio.run(sr.run_setreview(DOCUMENT, SLICE, scheduler(backend)))
-    assert len(backend.requests) == 2 and "Only the `trace` part" in backend.requests[1][0].prompt
-    assert trace_ids(backend.requests[1][0]) == ["R-003", "R-004"]
+    assert len(backend.requests) == 3 and seen == [["R-001", "R-002", "R-003", "R-004"], ["R-003", "R-004"]]
     assert not result.done and any("трассировка" in s and "R-004" in s for s in result.scopes_unchecked)
     statuses = {r.criterion_id: r.status for r in result.criterion_results}
     assert statuses["traceable"] == CriterionStatus.unchecked
@@ -230,20 +252,41 @@ def test_failed_set_review_leaves_every_scope_unchecked_and_the_verdict_insuffic
 
 
 def test_model_reported_unchecked_scope_counts():
-    backend = FakeBackend({"setreview": [ok(set_answer(unchecked=[{"scope": "conflicts", "reason": "слишком много"}]))]})
+    backend = FakeBackend({"setreview": set_calls([ok(set_answer(unchecked=[{"scope": "conflicts", "reason": "слишком много"}]))])})
     result = asyncio.run(sr.run_setreview(DOCUMENT, SLICE, scheduler(backend)))
     assert not result.done and result.scopes_unchecked == ["противоречия между требованиями — слишком много"]
 
 
 def test_large_inventory_is_traced_in_groups_with_every_requirement_in_the_inventory(monkeypatch):
     monkeypatch.setattr(sr, "TRACE_GROUP", 2)
-    backend = FakeBackend({"setreview": [lambda req: ok(set_answer(trace=trace_rows(trace_ids(req))))] * 2})
+    backend = FakeBackend({"setreview": set_calls([ok(set_answer(trace=[]))], trace=trace_rows)})
     result = asyncio.run(sr.run_setreview(DOCUMENT, SLICE, scheduler(backend)))
-    assert result.done and result.groups == 2
+    assert result.done and result.groups == 3  # the main call and two trace calls
     prompts = [r.prompt for r, _ in backend.requests]
     assert all("[R-001]" in p and "[R-004]" in p for p in prompts)  # the inventory is never split
-    assert sorted(trace_ids(r) for r, _ in backend.requests) == [["R-001", "R-002"], ["R-003", "R-004"]]
-    assert sum("Only the `trace` part" in p for p in prompts) == 1
+    assert sorted(trace_ids(r) for r, _ in backend.requests if is_trace(r)) == [["R-001", "R-002"], ["R-003", "R-004"]]
+    assert sum(is_trace(r) for r, _ in backend.requests) == 2
+    main = [r.prompt for r, _ in backend.requests if not is_trace(r)]
+    assert len(main) == 1 and "leave `trace` empty" in main[0] and "Trace these requirements (" not in main[0]
+
+
+def test_trace_rows_from_the_main_call_and_findings_from_a_trace_call_are_ignored():
+    stray = ok(set_answer(trace=trace_rows([r.id for r in REQS], acceptance="missing")))
+    backend = FakeBackend({"setreview": set_calls([stray], trace=lambda ids: trace_rows(ids, acceptance="not_applicable"))})
+    result = asyncio.run(sr.run_setreview(DOCUMENT, SLICE, scheduler(backend)))
+    assert result.done and not [f for f in result.findings if f.origin == FindingOrigin.set_trace]
+
+
+def test_failed_trace_call_leaves_only_the_trace_unchecked():
+    def respond(request):
+        if is_trace(request):
+            return ok("not json")
+        return ok(set_answer(trace=[], conflicts=[conflict()]))
+
+    backend = FakeBackend({"setreview": [respond] * 4})
+    result = asyncio.run(sr.run_setreview(DOCUMENT, SLICE, scheduler(backend)))
+    assert not result.done and len(result.scopes_unchecked) == 1 and "трассировка" in result.scopes_unchecked[0]
+    assert [f.origin for f in result.findings] == [FindingOrigin.set_conflict]
 
 
 # --- verification ------------------------------------------------------------------------------
@@ -395,7 +438,7 @@ def run_with(tmp_path, setreview, verify=(), questions=()):
     src = tmp_path / "spec.md"
     src.write_text(DOC, encoding="utf-8")
     backend = FakeBackend({"slice": [slice_answer()], "review": [globals()["clean_review"]],
-                           "setreview": list(setreview), "verify": list(verify), "questions": list(questions)})
+                           "setreview": set_calls(setreview), "verify": list(verify), "questions": list(questions)})
     outcome = run(src, tmp_path / "r.md", Settings(run_dir=tmp_path / "runs", env={}), backend=backend)
     report = tmp_path / "r.md"
     return outcome, report.read_text(encoding="utf-8") if report.exists() else None, backend

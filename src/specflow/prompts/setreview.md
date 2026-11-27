@@ -33,6 +33,10 @@ For every conflict, gap and issue answer the impact facts strictly:
 
 Report only real defects of the set. Do not repeat defects that lie inside one requirement and need no other passage to see; those are reviewed separately.
 
+## no_trace
+
+In this call leave `trace` empty: the trace links are collected in a separate call. Do every other part.
+
 ## trace_only
 
 Only the `trace` part is needed in this call: return one trace row for every requirement id listed under "Trace these requirements", and leave `comparisons`, `conflicts`, `gaps`, `issues`, `cannot_judge` and `scopes_unchecked` empty.
