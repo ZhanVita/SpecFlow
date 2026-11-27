@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="464" viewBox="0 0 1200 464" role="img" aria-labelledby="t d">
+  <title id="t">SpecFlow</title>
+  <desc id="d">Финтех-агент проверки требований на детерминированном workflow. 12–14 обращений к модели и 140–150 тысяч токенов на документ задания, 96–100 процентов цитат проходят сверку.</desc>
+  <style>
+    text { font-family: Inter, "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; fill: #fff; }
+    .label { font-size: 14px; font-weight: 600; letter-spacing: 1.6px; fill-opacity: .8; }
+    .title { font-size: 64px; font-weight: 700; letter-spacing: -1.6px; }
+    .sub { font-size: 21px; fill-opacity: .92; }
+    .n { font-size: 13px; font-weight: 600; fill-opacity: .7; }
+    .step { font-size: 18px; font-weight: 600; }
+    .big { font-size: 30px; font-weight: 700; letter-spacing: -.5px; }
+    .cap { font-size: 15px; fill-opacity: .85; }
+  </style>
+  <rect width="1200" height="464" rx="28" fill="#8934f9"/>
+
+  <text x="56" y="66" class="label">BCC-HUB × MNU FINTECH HACKATHON</text>
+  <text x="54" y="140" class="title">SpecFlow</text>
+  <text x="56" y="182" class="sub">Финтех-агент проверки требований на детерминированном workflow. Код сверяет каждую цитату.</text>
+
+  <g fill="#fff" fill-opacity=".14">
+    <rect x="56"  y="216" width="168" height="64" rx="14"/>
+    <rect x="240" y="216" width="168" height="64" rx="14"/>
+    <rect x="424" y="216" width="168" height="64" rx="14"/>
+    <rect x="608" y="216" width="168" height="64" rx="14"/>
+    <rect x="792" y="216" width="168" height="64" rx="14"/>
+    <rect x="976" y="216" width="168" height="64" rx="14"/>
+  </g>
+  <text x="74"  y="240" class="n">01</text><text x="74"  y="266" class="step">Чтение</text>
+  <text x="258" y="240" class="n">02</text><text x="258" y="266" class="step">Нарезка</text>
+  <text x="442" y="240" class="n">03</text><text x="442" y="266" class="step">Проверка</text>
+  <text x="626" y="240" class="n">04</text><text x="626" y="266" class="step">Контрпример</text>
+  <text x="810" y="240" class="n">05</text><text x="810" y="266" class="step">Вопросы</text>
+  <text x="994" y="240" class="n">06</text><text x="994" y="266" class="step">Итог</text>
+
+  <g fill="#fff" fill-opacity=".14">
+    <rect x="56"  y="304" width="260" height="110" rx="16"/>
+    <rect x="332" y="304" width="260" height="110" rx="16"/>
+    <rect x="608" y="304" width="260" height="110" rx="16"/>
+    <rect x="884" y="304" width="260" height="110" rx="16"/>
+  </g>
+  <text x="78"  y="352" class="big">12–14</text>
+  <text x="78"  y="386" class="cap">обращений к модели</text>
+  <text x="354" y="352" class="big">140–150 тыс.</text>
+  <text x="354" y="386" class="cap">токенов на прогон</text>
+  <text x="630" y="352" class="big">96–100 %</text>
+  <text x="630" y="386" class="cap">цитат проходят сверку</text>
+  <text x="906" y="352" class="big">0,8–0,9</text>
+  <text x="906" y="386" class="cap">эталонных дефектов найдено</text>
+</svg>

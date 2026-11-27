@@ -4,7 +4,7 @@ SpecFlow reviews a requirements document before development starts and writes a 
 
 ## 1. Shape
 
-- **A coded workflow, not an autonomous agent.** A fixed chain of typed stages with code gates between them, two parallel fan-outs, and one selective verification step. The steps are known in advance, so control flow belongs to code (D1).
+- **A fintech agent on a deterministic workflow.** A fixed chain of typed stages with code gates between them, two parallel fan-outs, and one selective verification step. The steps of a requirements review are known in advance, so code owns the control flow and the model answers narrow questions inside each stage. This keeps unsupported findings out of the report (every quote is matched exactly) and keeps token use low: 12–14 calls per run on the task document (D1).
 - **Division of labour.** The model proposes: requirement boundaries, findings, impact facts, counter-evidence, questions. Code decides: order, coverage, evidence, severity, the verdict and the report layout.
 - **Stages are plain async functions over Pydantic models.** Every gate is a pure function tested without a model. The orchestration engine is a thin layer over the stages (§9).
 - **Provider-agnostic model access** through our own port, with adapters for OpenAI, Gemini and Anthropic (§8).
@@ -27,7 +27,7 @@ flowchart TD
     J --> K[Severity: code, from defect class and facts]
     K --> L[Questions: merge, sharpen, gate]
     L --> M[Verdict: code, four states]
-    M --> N[Report .md and report.json]
+    M --> N[report.md, report.html, report.json]
 ```
 
 | # | Stage | Who | Gate enforced in code |
@@ -43,7 +43,7 @@ flowchart TD
 | 8 | Severity | code | Defect class and impact facts mapped by a table (§5). |
 | 9 | Questions | 1 call + code | Evidence inherited from sources; a named role; at least two options with different observable outcomes (§7). |
 | 10 | Verdict | code | Four states (§6). |
-| 11 | Render | code | Seven sections; quotes cut from source spans; document text escaped; atomic write; `report.json` beside the report. |
+| 11 | Render | code | Seven sections; quotes cut from source spans; document text escaped; atomic write; `report.html` (visual summary, no model call) and `report.json` beside the report. |
 
 On the organizer's sample a run makes 12–14 model calls and takes 4.5–5 minutes with `gpt-6.1-terra`; set review starts together with the review batches, and verify and questions follow (D18).
 

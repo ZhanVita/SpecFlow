@@ -2,10 +2,10 @@
 
 Each entry records what was decided, why, and what would reverse it. The architecture is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## D1. A coded workflow, not an autonomous agent
+## D1. A deterministic workflow
 
-- **Decision.** Fixed stages with code gates between them, parallel fan-out inside stages, one selective verifier.
-- **Why.** The steps of a requirements review are known before the run starts. A workflow gives deterministic coverage of every requirement and every report section, a bounded number of calls, and gates that can be tested without a model. Chaining weak evaluators freely compounds their errors.
+- **Decision.** Fixed stages with code gates between them, parallel fan-out inside stages, one selective verifier. Code owns the control flow; the model answers narrow, typed questions inside a stage.
+- **Why.** The steps of a requirements review are known before the run starts. A deterministic workflow covers every requirement and every report section, keeps the number of calls bounded (12–14 on the task document), and has gates that can be tested without a model. Each gate also stops errors from passing to the next stage, which is how the workflow keeps hallucinated findings out of the report.
 - **Reverses if.** The product gains a task whose steps depend on what the model finds, such as tracing a requirement through several external documents.
 
 ## D2. No framework on the default path; LangGraph as the second engine
@@ -14,13 +14,15 @@ Each entry records what was decided, why, and what would reverse it. The archite
 - **Why.** A file-in, file-out review needs no framework, and the call cache already makes a re-run resume finished work. LangGraph earns its place when a review must pause for an analyst's answers and resume after a process restart; its checkpointer and `interrupt()` give that without a home-grown run store.
 - **Promotion to default requires** two fake-backend tests: recovery after an injected 429 and a kill with no repeated work, and identical reports from both engines for the same answers.
 
-## D3. Not an agent harness
+## D3. Planning stays in code
 
-- **Why.** A harness with a planning tool, a virtual filesystem and model-spawned sub-agents hands control flow to the model: non-deterministic coverage, more calls on rate-limited keys, and no code-level guarantee that the required report sections exist.
+- **Decision.** No planning tool, virtual filesystem or model-spawned sub-agents.
+- **Why.** Letting the model plan the run makes coverage vary between runs, spends more calls on rate-limited keys, and gives no code-level guarantee that the required report sections exist.
 
-## D4. Not a heavyweight agent SDK
+## D4. A thin dependency set
 
-- **Why.** It brings a web-server stack and its own session model to a batch job, pins provider SDK versions below the current ones, and would need a translation layer for every backend. The pipeline needs none of its features.
+- **Decision.** The provider SDKs, Pydantic, pdfplumber, a Markdown parser and a few small utilities (`pyproject.toml`). No agent SDK.
+- **Why.** A heavyweight agent SDK brings a web-server stack and its own session model to a batch job, pins provider SDK versions below the current ones, and would need a translation layer for every backend. The pipeline needs none of its features.
 
 ## D5. Our own model port; any supported API key
 

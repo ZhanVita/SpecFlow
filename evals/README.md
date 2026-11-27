@@ -8,7 +8,7 @@ uv run --locked python -m evals.runner requirements-pdf --runs 1
 uv run --locked python -m evals.runner rooms requirements requirements-pdf --rescore   # free: same reports, current golden
 ```
 
-A fresh run costs about 6 minutes and 85k tokens on the foreign document, and 7 minutes and 140k tokens on the sample. The organizer's sample (`requirements`, `requirements-pdf`) is read from outside this repository and skipped when absent. `--rescore` re-reads the run reports under `evals/out/`, which is git-ignored, so it works only on the machine that made the runs. Decision ids (D…) and section numbers (§…) refer to [`docs/DECISIONS.md`](../docs/DECISIONS.md) and [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).
+A fresh run costs about 3.5 minutes and 90k tokens on the foreign document, and 4.5–5 minutes and 140–150k tokens on the sample. The organizer's Markdown sample is [`examples/requirements.md`](../examples/requirements.md); its PDF (`requirements-pdf`) is read from outside this repository and skipped when absent. `--rescore` re-reads the run reports under `evals/out/`, which is git-ignored, so it works only on the machine that made the runs. Decision ids (D…) and section numbers (§…) refer to [`docs/DECISIONS.md`](../docs/DECISIONS.md) and [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).
 
 ## How a run is scored
 

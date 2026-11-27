@@ -6,8 +6,8 @@
 Each run is a normal SpecFlow run (cache off unless --cache), written under
 evals/out/ (git-ignored). The scores of all runs and their stability go to
 evals/results/<name>.json and .md, which are committed as the recorded numbers.
-The organizer's sample lives outside this repository; when it is absent its
-entries are skipped.
+The organizer's Markdown sample is kept in examples/; its PDF lives outside this
+repository, and when a document is absent its entries are skipped.
 """
 
 from __future__ import annotations
@@ -28,11 +28,11 @@ from evals.score import bind, load_golden, score, stability
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
-SAMPLES = REPO.parent  # the project folder that holds the organizer's clone and the sample PDFs
+SAMPLES = REPO.parent  # the project folder that holds the sample PDF
 
 DOCUMENTS = {
     "rooms": (ROOT / "corpus" / "rooms.md", "rooms"),
-    "requirements": (SAMPLES / "ai-requirements-validator-task" / "docs" / "requirements.md", "requirements"),
+    "requirements": (REPO / "examples" / "requirements.md", "requirements"),
     "requirements-pdf": (SAMPLES / "samples" / "requirements-clean.pdf", "requirements"),
 }
 
