@@ -1,0 +1,413 @@
+{
+  "name": "requirements-pdf",
+  "document": "requirements-clean.pdf",
+  "golden": "requirements.yaml",
+  "cache": false,
+  "recorded": "2026-11-27T21:28:15+05:00",
+  "runs": [
+    {
+      "document": "requirements-clean.pdf",
+      "golden_version": 3,
+      "verdict": "Начинать нельзя: есть блокеры",
+      "exit_code": 0,
+      "calls": 13,
+      "cache_hits": 0,
+      "input_tokens": 87203,
+      "output_tokens": 54874,
+      "requirements": {
+        "extracted": 60,
+        "golden": 29,
+        "recall": 1.0,
+        "missed": []
+      },
+      "defects": {
+        "recall": 0.8,
+        "hit": [
+          "error-status",
+          "month-boundary",
+          "push-limit-vs-reset",
+          "no-read-contract",
+          "get-changes-state",
+          "prod-url-missing",
+          "push-amount",
+          "redelivery-total"
+        ],
+        "wrong_criterion": [],
+        "missed": [
+          "unit-conversion",
+          "test-section-placeholder"
+        ],
+        "by_severity": {
+          "critical": "4/5",
+          "major": "4/5"
+        }
+      },
+      "defects_before_verify": {
+        "recall": 0.8,
+        "hit": [
+          "error-status",
+          "month-boundary",
+          "push-limit-vs-reset",
+          "no-read-contract",
+          "get-changes-state",
+          "prod-url-missing",
+          "push-amount",
+          "redelivery-total"
+        ],
+        "wrong_criterion": [],
+        "missed": [
+          "unit-conversion",
+          "test-section-placeholder"
+        ],
+        "by_severity": {
+          "critical": "4/5",
+          "major": "4/5"
+        }
+      },
+      "false_flags": {
+        "count": 2,
+        "clean": [
+          {
+            "anchor": "Переводы и снятие наличных исключаются.",
+            "id": "F-024",
+            "criterion": "unambiguous",
+            "defect": "contradiction",
+            "status": "confirmed",
+            "severity": "critical",
+            "quotes": [
+              "Покупка 31 января в 23:58 на 4 000 ₸ | Провести 1 февраля в 00:03 по Алматы | Февральский счётчик вырос на 4 000 ₸",
+              "Ф-2. Месяц определяется по дате совершения покупки в Алматы. В расходы входят проведённые покупки. Возврат уменьшает рас"
+            ]
+          },
+          {
+            "anchor": "По умолчанию уведомление выключено.",
+            "id": "S-001",
+            "criterion": "ranked",
+            "defect": "other",
+            "status": "grounded",
+            "severity": "minor",
+            "quotes": [
+              "Ф-1. Держатель активной карты KZT задаёт целый порог от 1 000 до 1 000 000 ₸ включительно. По умолчанию уведомление выкл"
+            ]
+          }
+        ],
+        "traps": []
+      },
+      "false_flags_before_verify": {
+        "count": 2,
+        "clean": [
+          {
+            "anchor": "Переводы и снятие наличных исключаются.",
+            "id": "F-024",
+            "criterion": "unambiguous",
+            "defect": "contradiction",
+            "status": "confirmed",
+            "severity": "critical",
+            "quotes": [
+              "Покупка 31 января в 23:58 на 4 000 ₸ | Провести 1 февраля в 00:03 по Алматы | Февральский счётчик вырос на 4 000 ₸",
+              "Ф-2. Месяц определяется по дате совершения покупки в Алматы. В расходы входят проведённые покупки. Возврат уменьшает рас"
+            ]
+          },
+          {
+            "anchor": "По умолчанию уведомление выключено.",
+            "id": "S-001",
+            "criterion": "ranked",
+            "defect": "other",
+            "status": "grounded",
+            "severity": "minor",
+            "quotes": [
+              "Ф-1. Держатель активной карты KZT задаёт целый порог от 1 000 до 1 000 000 ₸ включительно. По умолчанию уведомление выкл"
+            ]
+          }
+        ],
+        "traps": []
+      },
+      "refuted_real_defects": [],
+      "severity": {
+        "same": 8,
+        "higher": 0,
+        "lower": 0,
+        "defects": [
+          {
+            "id": "error-status",
+            "golden": "critical",
+            "agent": "critical"
+          },
+          {
+            "id": "month-boundary",
+            "golden": "critical",
+            "agent": "critical"
+          },
+          {
+            "id": "push-limit-vs-reset",
+            "golden": "critical",
+            "agent": "critical"
+          },
+          {
+            "id": "no-read-contract",
+            "golden": "critical",
+            "agent": "critical"
+          },
+          {
+            "id": "get-changes-state",
+            "golden": "major",
+            "agent": "major"
+          },
+          {
+            "id": "prod-url-missing",
+            "golden": "major",
+            "agent": "major"
+          },
+          {
+            "id": "push-amount",
+            "golden": "major",
+            "agent": "major"
+          },
+          {
+            "id": "redelivery-total",
+            "golden": "major",
+            "agent": "major"
+          }
+        ],
+        "open_findings_by_severity": {
+          "critical": 16,
+          "major": 28,
+          "minor": 4
+        }
+      },
+      "findings": {
+        "open": 48,
+        "trace": 2,
+        "unexpected": 8,
+        "per_required_defect": {
+          "unit-conversion": 0,
+          "error-status": 8,
+          "month-boundary": 3,
+          "push-limit-vs-reset": 4,
+          "no-read-contract": 3,
+          "get-changes-state": 1,
+          "prod-url-missing": 3,
+          "push-amount": 1,
+          "test-section-placeholder": 0,
+          "redelivery-total": 2
+        }
+      },
+      "unexpected": [
+        {
+          "id": "F-001",
+          "criterion": "unambiguous",
+          "defect": "vague_term",
+          "status": "grounded",
+          "severity": "major",
+          "quotes": [
+            "в момент покупки"
+          ]
+        },
+        {
+          "id": "F-003",
+          "criterion": "complete",
+          "defect": "missing_reference",
+          "status": "confirmed",
+          "severity": "major",
+          "quotes": [
+            "Карточный процессинг → учёт расходов → сервис push."
+          ]
+        },
+        {
+          "id": "F-011",
+          "criterion": "complete",
+          "defect": "missing_reference",
+          "status": "confirmed",
+          "severity": "major",
+          "quotes": [
+            "Процессинг → сервис расходов: проведена покупка."
+          ]
+        },
+        {
+          "id": "F-027",
+          "criterion": "appropriate",
+          "defect": "design_detail",
+          "status": "grounded",
+          "severity": "major",
+          "quotes": [
+            "Controller | AlertsController"
+          ]
+        },
+        {
+          "id": "F-035",
+          "criterion": "unambiguous",
+          "defect": "vague_term",
+          "status": "confirmed",
+          "severity": "major",
+          "quotes": [
+            "Если результат 400, 401 и далее — неуспешный."
+          ]
+        },
+        {
+          "id": "F-036",
+          "criterion": "complete",
+          "defect": "missing_condition",
+          "status": "unverified",
+          "severity": "major",
+          "quotes": [
+            "result | string | OK / ERROR | Исход сохранения | —"
+          ]
+        },
+        {
+          "id": "F-041",
+          "criterion": "complete",
+          "defect": "missing_error_case",
+          "status": "confirmed",
+          "severity": "major",
+          "quotes": [
+            "500. Ответ в случае, если произошла внутренняя ошибка сервера."
+          ]
+        },
+        {
+          "id": "S-004",
+          "criterion": "set_complete",
+          "defect": "missing_reference",
+          "status": "confirmed",
+          "severity": "major",
+          "quotes": [
+            "Процессинг → сервис расходов: проведена покупка."
+          ]
+        }
+      ],
+      "evidence_gate_pass_share": 1.0,
+      "questions": {
+        "asked": 30,
+        "golden": 8,
+        "covered": [
+          "q-month",
+          "q-push-after-change",
+          "q-error-status",
+          "q-read",
+          "q-push-amount",
+          "q-refund",
+          "q-prod-url"
+        ],
+        "coverage": 0.875
+      },
+      "reflagged": [
+        {
+          "block": "b0048",
+          "text": "Sequence-диаграммы, предусмотрены взаимодействия систем, компонентов и решений | Да / Нет / Не требуется | Да / Нет / Не",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0049",
+          "text": "Требование покрывает спецификацию UX/UI дизайна | Да / Нет / Не требуется | Да / Нет / Не требуется | ",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0050",
+          "text": "Реализация задачи/проекта предусматривает схему отката решений | Да / Нет / Не требуется | Да / Нет / Не требуется | При",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0051",
+          "text": "Требование может быть протестировано | Да / Нет | Да / Нет | ",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0052",
+          "text": "Требование предусматривает модель данных или поток, содержит описание | Да / Нет / Не требуется | Да / Нет / Не требуетс",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0054",
+          "text": "Требование содержит архитектуру и согласовано с архитекторами | Да / Нет / Не требуется | Да / Нет / Не требуется | Для ",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0055",
+          "text": "Все изменения, влияющие на иные продукты/системы в требовании, согласованы с ответственными лицами | Да / Нет / Не требу",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0058",
+          "text": "Требование носит интеграционный характер и имеет четкую постановку реализации интеграционного взаимодействия | Да / Нет ",
+          "golden_requirement": false
+        }
+      ],
+      "keys": {
+        "block_criterion": [
+          "b0014:unambiguous",
+          "b0016:complete",
+          "b0018:complete",
+          "b0018:singular",
+          "b0023:ranked",
+          "b0024:complete",
+          "b0024:set_consistent",
+          "b0024:unambiguous",
+          "b0025:set_consistent",
+          "b0025:unambiguous",
+          "b0026:unambiguous",
+          "b0028:complete",
+          "b0028:set_complete",
+          "b0028:unambiguous",
+          "b0030:complete",
+          "b0030:unambiguous",
+          "b0032:complete",
+          "b0032:unambiguous",
+          "b0034:complete",
+          "b0034:set_complete",
+          "b0034:unambiguous",
+          "b0040:complete",
+          "b0040:set_validatable",
+          "b0041:unambiguous",
+          "b0067:complete",
+          "b0068:appropriate",
+          "b0070:appropriate",
+          "b0072:complete",
+          "b0072:set_complete",
+          "b0084:complete",
+          "b0088:modifiable",
+          "b0096:unambiguous",
+          "b0103:complete",
+          "b0103:unambiguous",
+          "b0105:complete",
+          "b0107:complete",
+          "b0110:unambiguous",
+          "b0111:set_consistent",
+          "b0111:unambiguous",
+          "b0118:complete",
+          "b0120:unambiguous"
+        ],
+        "block": [
+          "b0014",
+          "b0016",
+          "b0018",
+          "b0023",
+          "b0024",
+          "b0025",
+          "b0026",
+          "b0028",
+          "b0030",
+          "b0032",
+          "b0034",
+          "b0040",
+          "b0041",
+          "b0067",
+          "b0068",
+          "b0070",
+          "b0072",
+          "b0084",
+          "b0088",
+          "b0096",
+          "b0103",
+          "b0105",
+          "b0107",
+          "b0110",
+          "b0111",
+          "b0118",
+          "b0120"
+        ]
+      },
+      "seconds": 398.2,
+      "report": "evals\\out\\requirements-pdf\\20261127-212136-1\\report.md"
+    }
+  ],
+  "stability": {}
+}

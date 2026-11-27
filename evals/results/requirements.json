@@ -3,27 +3,26 @@
   "document": "requirements.md",
   "golden": "requirements.yaml",
   "cache": false,
-  "recorded": "2026-11-27T21:21:36+05:00",
+  "recorded": "2026-11-27T21:52:46+05:00",
   "runs": [
     {
       "document": "requirements.md",
       "golden_version": 3,
       "verdict": "Начинать нельзя: есть блокеры",
       "exit_code": 0,
-      "calls": 13,
+      "calls": 12,
       "cache_hits": 0,
-      "input_tokens": 85855,
-      "output_tokens": 58559,
+      "input_tokens": 83763,
+      "output_tokens": 52169,
       "requirements": {
-        "extracted": 60,
+        "extracted": 56,
         "golden": 29,
         "recall": 1.0,
         "missed": []
       },
       "defects": {
-        "recall": 0.9,
+        "recall": 0.8,
         "hit": [
-          "unit-conversion",
           "error-status",
           "month-boundary",
           "push-limit-vs-reset",
@@ -35,17 +34,17 @@
         ],
         "wrong_criterion": [],
         "missed": [
+          "unit-conversion",
           "test-section-placeholder"
         ],
         "by_severity": {
-          "critical": "5/5",
+          "critical": "4/5",
           "major": "4/5"
         }
       },
       "defects_before_verify": {
-        "recall": 0.9,
+        "recall": 0.8,
         "hit": [
-          "unit-conversion",
           "error-status",
           "month-boundary",
           "push-limit-vs-reset",
@@ -57,19 +56,32 @@
         ],
         "wrong_criterion": [],
         "missed": [
+          "unit-conversion",
           "test-section-placeholder"
         ],
         "by_severity": {
-          "critical": "5/5",
+          "critical": "4/5",
           "major": "4/5"
         }
       },
       "false_flags": {
-        "count": 1,
+        "count": 2,
         "clean": [
           {
+            "anchor": "Переводы и снятие наличных исключаются.",
+            "id": "F-014",
+            "criterion": "unambiguous",
+            "defect": "contradiction",
+            "status": "confirmed",
+            "severity": "critical",
+            "quotes": [
+              "Покупка 31 января в 23:58 на 4 000 ₸ | Провести 1 февраля в 00:03 по Алматы | Февральский счётчик вырос на 4 000 ₸",
+              "Ф-2. Месяц определяется по дате совершения покупки в Алматы. В расходы входят проведённые покупки. Возврат уменьшает рас"
+            ]
+          },
+          {
             "anchor": "По умолчанию уведомление выключено.",
-            "id": "S-001",
+            "id": "S-002",
             "criterion": "ranked",
             "defect": "other",
             "status": "grounded",
@@ -82,11 +94,23 @@
         "traps": []
       },
       "false_flags_before_verify": {
-        "count": 1,
+        "count": 2,
         "clean": [
           {
+            "anchor": "Переводы и снятие наличных исключаются.",
+            "id": "F-014",
+            "criterion": "unambiguous",
+            "defect": "contradiction",
+            "status": "confirmed",
+            "severity": "critical",
+            "quotes": [
+              "Покупка 31 января в 23:58 на 4 000 ₸ | Провести 1 февраля в 00:03 по Алматы | Февральский счётчик вырос на 4 000 ₸",
+              "Ф-2. Месяц определяется по дате совершения покупки в Алматы. В расходы входят проведённые покупки. Возврат уменьшает рас"
+            ]
+          },
+          {
             "anchor": "По умолчанию уведомление выключено.",
-            "id": "S-001",
+            "id": "S-002",
             "criterion": "ranked",
             "defect": "other",
             "status": "grounded",
@@ -102,13 +126,8 @@
       "severity": {
         "same": 8,
         "higher": 0,
-        "lower": 1,
+        "lower": 0,
         "defects": [
-          {
-            "id": "unit-conversion",
-            "golden": "critical",
-            "agent": "major"
-          },
           {
             "id": "error-status",
             "golden": "critical",
@@ -151,63 +170,33 @@
           }
         ],
         "open_findings_by_severity": {
-          "critical": 15,
-          "major": 34,
-          "minor": 4
+          "critical": 12,
+          "major": 29,
+          "minor": 3
         }
       },
       "findings": {
-        "open": 53,
+        "open": 44,
         "trace": 2,
-        "unexpected": 9,
+        "unexpected": 6,
         "per_required_defect": {
-          "unit-conversion": 1,
-          "error-status": 9,
-          "month-boundary": 4,
-          "push-limit-vs-reset": 4,
-          "no-read-contract": 4,
+          "unit-conversion": 0,
+          "error-status": 6,
+          "month-boundary": 3,
+          "push-limit-vs-reset": 3,
+          "no-read-contract": 3,
           "get-changes-state": 1,
           "prod-url-missing": 2,
-          "push-amount": 3,
+          "push-amount": 1,
           "test-section-placeholder": 0,
           "redelivery-total": 1
         }
       },
       "unexpected": [
         {
-          "id": "F-004",
+          "id": "F-006",
           "criterion": "complete",
-          "defect": "missing_condition",
-          "status": "confirmed",
-          "severity": "major",
-          "quotes": [
-            "при достижении отправка push"
-          ]
-        },
-        {
-          "id": "F-008",
-          "criterion": "complete",
-          "defect": "missing_condition",
-          "status": "confirmed",
-          "severity": "major",
-          "quotes": [
-            "Когда расходы переходят от суммы ниже порога к сумме, равной порогу или выше, клиент получает push."
-          ]
-        },
-        {
-          "id": "F-009",
-          "criterion": "complete",
-          "defect": "missing_error_case",
-          "status": "confirmed",
-          "severity": "major",
-          "quotes": [
-            "клиент получает push"
-          ]
-        },
-        {
-          "id": "F-012",
-          "criterion": "complete",
-          "defect": "missing_value_or_unit",
+          "defect": "missing_reference",
           "status": "confirmed",
           "severity": "major",
           "quotes": [
@@ -215,7 +204,17 @@
           ]
         },
         {
-          "id": "F-026",
+          "id": "F-013",
+          "criterion": "complete",
+          "defect": "missing_condition",
+          "status": "confirmed",
+          "severity": "major",
+          "quotes": [
+            "Расходы 48 500 ₸, порог 50 000 ₸"
+          ]
+        },
+        {
+          "id": "F-018",
           "criterion": "appropriate",
           "defect": "design_detail",
           "status": "grounded",
@@ -225,27 +224,17 @@
           ]
         },
         {
-          "id": "F-032",
-          "criterion": "appropriate",
-          "defect": "design_detail",
-          "status": "grounded",
-          "severity": "major",
-          "quotes": [
-            "Приложение → AlertsController → хранилище настроек → AlertsController → приложение."
-          ]
-        },
-        {
-          "id": "F-034",
-          "criterion": "appropriate",
-          "defect": "design_detail",
-          "status": "grounded",
+          "id": "F-026",
+          "criterion": "complete",
+          "defect": "missing_condition",
+          "status": "confirmed",
           "severity": "major",
           "quotes": [
             "Content-Type: application/json ."
           ]
         },
         {
-          "id": "F-037",
+          "id": "F-029",
           "criterion": "complete",
           "defect": "missing_condition",
           "status": "confirmed",
@@ -255,19 +244,19 @@
           ]
         },
         {
-          "id": "S-005",
+          "id": "S-001",
           "criterion": "set_complete",
           "defect": "missing_reference",
           "status": "confirmed",
           "severity": "major",
           "quotes": [
-            "Процессинг → сервис расходов: проведена покупка."
+            "Дать клиенту возможность узнать о достижении личного бюджета в момент покупки."
           ]
         }
       ],
-      "evidence_gate_pass_share": 1.0,
+      "evidence_gate_pass_share": 0.98,
       "questions": {
-        "asked": 27,
+        "asked": 25,
         "golden": 8,
         "covered": [
           "q-month",
@@ -324,54 +313,512 @@
       ],
       "keys": {
         "block_criterion": [
-          "b0017:complete",
-          "b0019:unambiguous",
-          "b0022:complete",
-          "b0022:unambiguous",
+          "b0015:set_complete",
+          "b0019:complete",
           "b0024:ranked",
-          "b0024:unambiguous",
+          "b0025:complete",
           "b0025:set_complete",
           "b0025:set_consistent",
           "b0025:unambiguous",
           "b0026:complete",
           "b0026:set_consistent",
-          "b0026:unambiguous",
-          "b0027:unambiguous",
+          "b0027:complete",
           "b0029:complete",
-          "b0029:set_complete",
           "b0029:unambiguous",
+          "b0031:unambiguous",
           "b0033:unambiguous",
           "b0035:complete",
           "b0035:set_complete",
           "b0035:unambiguous",
           "b0041:complete",
           "b0041:set_validatable",
-          "b0042:modifiable",
+          "b0042:unambiguous",
+          "b0068:complete",
+          "b0069:appropriate",
+          "b0070:unambiguous",
+          "b0071:appropriate",
+          "b0073:complete",
+          "b0073:set_complete",
+          "b0081:complete",
+          "b0083:complete",
+          "b0083:singular",
+          "b0085:complete",
+          "b0085:set_complete",
+          "b0085:unambiguous",
+          "b0089:modifiable",
+          "b0097:unambiguous",
+          "b0101:complete",
+          "b0102:unambiguous",
+          "b0104:unambiguous",
+          "b0106:complete",
+          "b0107:complete",
+          "b0108:complete",
+          "b0111:set_consistent",
+          "b0111:unambiguous",
+          "b0112:unambiguous"
+        ],
+        "block": [
+          "b0015",
+          "b0019",
+          "b0024",
+          "b0025",
+          "b0026",
+          "b0027",
+          "b0029",
+          "b0031",
+          "b0033",
+          "b0035",
+          "b0041",
+          "b0042",
+          "b0068",
+          "b0069",
+          "b0070",
+          "b0071",
+          "b0073",
+          "b0081",
+          "b0083",
+          "b0085",
+          "b0089",
+          "b0097",
+          "b0101",
+          "b0102",
+          "b0104",
+          "b0106",
+          "b0107",
+          "b0108",
+          "b0111",
+          "b0112"
+        ]
+      },
+      "seconds": 274.1,
+      "report": "evals\\out\\requirements\\20261127-214311-1\\report.md"
+    },
+    {
+      "document": "requirements.md",
+      "golden_version": 3,
+      "verdict": "Начинать нельзя: есть блокеры",
+      "exit_code": 0,
+      "calls": 14,
+      "cache_hits": 0,
+      "input_tokens": 95895,
+      "output_tokens": 55630,
+      "requirements": {
+        "extracted": 60,
+        "golden": 29,
+        "recall": 1.0,
+        "missed": []
+      },
+      "defects": {
+        "recall": 1.0,
+        "hit": [
+          "unit-conversion",
+          "error-status",
+          "month-boundary",
+          "push-limit-vs-reset",
+          "no-read-contract",
+          "get-changes-state",
+          "prod-url-missing",
+          "push-amount",
+          "test-section-placeholder",
+          "redelivery-total"
+        ],
+        "wrong_criterion": [],
+        "missed": [],
+        "by_severity": {
+          "critical": "5/5",
+          "major": "5/5"
+        }
+      },
+      "defects_before_verify": {
+        "recall": 1.0,
+        "hit": [
+          "unit-conversion",
+          "error-status",
+          "month-boundary",
+          "push-limit-vs-reset",
+          "no-read-contract",
+          "get-changes-state",
+          "prod-url-missing",
+          "push-amount",
+          "test-section-placeholder",
+          "redelivery-total"
+        ],
+        "wrong_criterion": [],
+        "missed": [],
+        "by_severity": {
+          "critical": "5/5",
+          "major": "5/5"
+        }
+      },
+      "false_flags": {
+        "count": 3,
+        "clean": [
+          {
+            "anchor": "Переводы и снятие наличных исключаются.",
+            "id": "F-020",
+            "criterion": "unambiguous",
+            "defect": "contradiction",
+            "status": "confirmed",
+            "severity": "critical",
+            "quotes": [
+              "Покупка 31 января в 23:58 на 4 000 ₸ | Провести 1 февраля в 00:03 по Алматы | Февральский счётчик вырос на 4 000 ₸",
+              "Ф-2. Месяц определяется по дате совершения покупки в Алматы. В расходы входят проведённые покупки. Возврат уменьшает рас"
+            ]
+          },
+          {
+            "anchor": "По умолчанию уведомление выключено.",
+            "id": "S-003",
+            "criterion": "ranked",
+            "defect": "other",
+            "status": "grounded",
+            "severity": "minor",
+            "quotes": [
+              "Ф-1. Держатель активной карты KZT задаёт целый порог от 1 000 до 1 000 000 ₸ включительно. По умолчанию уведомление выкл"
+            ]
+          },
+          {
+            "anchor": "По умолчанию уведомление выключено.",
+            "id": "S-004",
+            "criterion": "set_complete",
+            "defect": "missing_reference",
+            "status": "confirmed",
+            "severity": "major",
+            "quotes": [
+              "По умолчанию уведомление выключено."
+            ]
+          }
+        ],
+        "traps": []
+      },
+      "false_flags_before_verify": {
+        "count": 3,
+        "clean": [
+          {
+            "anchor": "Переводы и снятие наличных исключаются.",
+            "id": "F-020",
+            "criterion": "unambiguous",
+            "defect": "contradiction",
+            "status": "confirmed",
+            "severity": "critical",
+            "quotes": [
+              "Покупка 31 января в 23:58 на 4 000 ₸ | Провести 1 февраля в 00:03 по Алматы | Февральский счётчик вырос на 4 000 ₸",
+              "Ф-2. Месяц определяется по дате совершения покупки в Алматы. В расходы входят проведённые покупки. Возврат уменьшает рас"
+            ]
+          },
+          {
+            "anchor": "По умолчанию уведомление выключено.",
+            "id": "S-003",
+            "criterion": "ranked",
+            "defect": "other",
+            "status": "grounded",
+            "severity": "minor",
+            "quotes": [
+              "Ф-1. Держатель активной карты KZT задаёт целый порог от 1 000 до 1 000 000 ₸ включительно. По умолчанию уведомление выкл"
+            ]
+          },
+          {
+            "anchor": "По умолчанию уведомление выключено.",
+            "id": "S-004",
+            "criterion": "set_complete",
+            "defect": "missing_reference",
+            "status": "confirmed",
+            "severity": "major",
+            "quotes": [
+              "По умолчанию уведомление выключено."
+            ]
+          }
+        ],
+        "traps": []
+      },
+      "refuted_real_defects": [],
+      "severity": {
+        "same": 8,
+        "higher": 0,
+        "lower": 2,
+        "defects": [
+          {
+            "id": "unit-conversion",
+            "golden": "critical",
+            "agent": "major"
+          },
+          {
+            "id": "error-status",
+            "golden": "critical",
+            "agent": "critical"
+          },
+          {
+            "id": "month-boundary",
+            "golden": "critical",
+            "agent": "critical"
+          },
+          {
+            "id": "push-limit-vs-reset",
+            "golden": "critical",
+            "agent": "critical"
+          },
+          {
+            "id": "no-read-contract",
+            "golden": "critical",
+            "agent": "critical"
+          },
+          {
+            "id": "get-changes-state",
+            "golden": "major",
+            "agent": "major"
+          },
+          {
+            "id": "prod-url-missing",
+            "golden": "major",
+            "agent": "major"
+          },
+          {
+            "id": "push-amount",
+            "golden": "major",
+            "agent": "major"
+          },
+          {
+            "id": "test-section-placeholder",
+            "golden": "major",
+            "agent": "minor"
+          },
+          {
+            "id": "redelivery-total",
+            "golden": "major",
+            "agent": "major"
+          }
+        ],
+        "open_findings_by_severity": {
+          "critical": 10,
+          "major": 34,
+          "minor": 4
+        }
+      },
+      "findings": {
+        "open": 48,
+        "trace": 2,
+        "unexpected": 10,
+        "per_required_defect": {
+          "unit-conversion": 1,
+          "error-status": 4,
+          "month-boundary": 3,
+          "push-limit-vs-reset": 3,
+          "no-read-contract": 3,
+          "get-changes-state": 1,
+          "prod-url-missing": 3,
+          "push-amount": 2,
+          "test-section-placeholder": 1,
+          "redelivery-total": 1
+        }
+      },
+      "unexpected": [
+        {
+          "id": "F-005",
+          "criterion": "unambiguous",
+          "defect": "contradiction",
+          "status": "unverified",
+          "severity": "major",
+          "quotes": [
+            "Проведение покупки → пересчёт расходов → проверка порога → при достижении отправка push → завершение."
+          ]
+        },
+        {
+          "id": "F-006",
+          "criterion": "complete",
+          "defect": "missing_condition",
+          "status": "confirmed",
+          "severity": "major",
+          "quotes": [
+            "при достижении отправка push"
+          ]
+        },
+        {
+          "id": "F-011",
+          "criterion": "complete",
+          "defect": "missing_value_or_unit",
+          "status": "confirmed",
+          "severity": "major",
+          "quotes": [
+            "Процессинг → сервис расходов: проведена покупка."
+          ]
+        },
+        {
+          "id": "F-019",
+          "criterion": "complete",
+          "defect": "missing_condition",
+          "status": "confirmed",
+          "severity": "major",
+          "quotes": [
+            "Расходы 48 500 ₸, порог 50 000 ₸"
+          ]
+        },
+        {
+          "id": "F-023",
+          "criterion": "appropriate",
+          "defect": "design_detail",
+          "status": "grounded",
+          "severity": "major",
+          "quotes": [
+            "Controller | AlertsController"
+          ]
+        },
+        {
+          "id": "F-028",
+          "criterion": "unambiguous",
+          "defect": "missing_condition",
+          "status": "confirmed",
+          "severity": "major",
+          "quotes": [
+            "Content-Type: application/json ."
+          ]
+        },
+        {
+          "id": "F-030",
+          "criterion": "complete",
+          "defect": "missing_condition",
+          "status": "confirmed",
+          "severity": "major",
+          "quotes": [
+            "result | string | OK / ERROR | Исход сохранения | —"
+          ]
+        },
+        {
+          "id": "F-033",
+          "criterion": "unambiguous",
+          "defect": "other",
+          "status": "grounded",
+          "severity": "major",
+          "quotes": [
+            "200. Ответ в случае успешного выполнения метода."
+          ]
+        },
+        {
+          "id": "S-001",
+          "criterion": "set_validatable",
+          "defect": "unmeasurable",
+          "status": "grounded",
+          "severity": "major",
+          "quotes": [
+            "Дать клиенту возможность узнать о достижении личного бюджета в момент покупки."
+          ]
+        },
+        {
+          "id": "S-007",
+          "criterion": "set_complete",
+          "defect": "missing_reference",
+          "status": "confirmed",
+          "severity": "major",
+          "quotes": [
+            "Процессинг → сервис расходов: проведена покупка."
+          ]
+        }
+      ],
+      "evidence_gate_pass_share": 0.981,
+      "questions": {
+        "asked": 27,
+        "golden": 8,
+        "covered": [
+          "q-month",
+          "q-push-after-change",
+          "q-units",
+          "q-error-status",
+          "q-read",
+          "q-push-amount",
+          "q-refund",
+          "q-prod-url"
+        ],
+        "coverage": 1.0
+      },
+      "reflagged": [
+        {
+          "block": "b0049",
+          "text": "Sequence-диаграммы, предусмотрены взаимодействия систем, компонентов и решений | Да / Нет / Не требуется | Да / Нет / Не",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0050",
+          "text": "Требование покрывает спецификацию UX/UI дизайна | Да / Нет / Не требуется | Да / Нет / Не требуется | ",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0051",
+          "text": "Реализация задачи/проекта предусматривает схему отката решений | Да / Нет / Не требуется | Да / Нет / Не требуется | При",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0052",
+          "text": "Требование может быть протестировано | Да / Нет | Да / Нет | ",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0053",
+          "text": "Требование предусматривает модель данных или поток, содержит описание | Да / Нет / Не требуется | Да / Нет / Не требуетс",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0055",
+          "text": "Требование содержит архитектуру и согласовано с архитекторами | Да / Нет / Не требуется | Да / Нет / Не требуется | Для ",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0056",
+          "text": "Все изменения, влияющие на иные продукты/системы в требовании, согласованы с ответственными лицами | Да / Нет / Не требу",
+          "golden_requirement": false
+        },
+        {
+          "block": "b0059",
+          "text": "Требование носит интеграционный характер и имеет четкую постановку реализации интеграционного взаимодействия | Да / Нет ",
+          "golden_requirement": false
+        }
+      ],
+      "keys": {
+        "block_criterion": [
+          "b0015:set_validatable",
+          "b0017:complete",
+          "b0019:complete",
+          "b0019:set_complete",
+          "b0019:singular",
+          "b0019:unambiguous",
+          "b0022:complete",
+          "b0022:unambiguous",
+          "b0024:ranked",
+          "b0024:set_complete",
+          "b0025:complete",
+          "b0025:set_consistent",
+          "b0025:unambiguous",
+          "b0026:set_consistent",
+          "b0026:unambiguous",
+          "b0027:unambiguous",
+          "b0029:complete",
+          "b0029:set_complete",
+          "b0029:unambiguous",
+          "b0031:unambiguous",
+          "b0033:complete",
+          "b0035:complete",
+          "b0035:set_complete",
+          "b0038:set_validatable",
+          "b0041:complete",
           "b0042:unambiguous",
           "b0068:complete",
           "b0069:appropriate",
           "b0071:appropriate",
           "b0073:complete",
           "b0073:set_complete",
-          "b0081:complete",
           "b0083:singular",
-          "b0085:set_complete",
-          "b0085:unambiguous",
+          "b0085:complete",
+          "b0085:set_consistent",
           "b0089:modifiable",
-          "b0091:appropriate",
           "b0097:unambiguous",
-          "b0101:appropriate",
-          "b0104:complete",
+          "b0101:unambiguous",
           "b0104:unambiguous",
           "b0106:complete",
           "b0107:complete",
           "b0108:complete",
           "b0111:unambiguous",
           "b0112:set_consistent",
-          "b0112:unambiguous",
-          "b0116:unambiguous"
+          "b0112:unambiguous"
         ],
         "block": [
+          "b0015",
           "b0017",
           "b0019",
           "b0022",
@@ -380,19 +827,19 @@
           "b0026",
           "b0027",
           "b0029",
+          "b0031",
           "b0033",
           "b0035",
+          "b0038",
           "b0041",
           "b0042",
           "b0068",
           "b0069",
           "b0071",
           "b0073",
-          "b0081",
           "b0083",
           "b0085",
           "b0089",
-          "b0091",
           "b0097",
           "b0101",
           "b0104",
@@ -400,13 +847,47 @@
           "b0107",
           "b0108",
           "b0111",
-          "b0112",
-          "b0116"
+          "b0112"
         ]
       },
-      "seconds": 442.7,
-      "report": "evals\\out\\requirements\\20261127-211413-1\\report.md"
+      "seconds": 300.2,
+      "report": "evals\\out\\requirements\\20261127-214311-2\\report.md"
     }
   ],
-  "stability": {}
+  "stability": {
+    "block_criterion": {
+      "mean": 0.475,
+      "min": 0.475
+    },
+    "block": {
+      "mean": 0.818,
+      "min": 0.818
+    },
+    "defects_hit_in_every_run": [
+      "error-status",
+      "get-changes-state",
+      "month-boundary",
+      "no-read-contract",
+      "prod-url-missing",
+      "push-amount",
+      "push-limit-vs-reset",
+      "redelivery-total"
+    ],
+    "defects_hit_in_some_run": [
+      "error-status",
+      "get-changes-state",
+      "month-boundary",
+      "no-read-contract",
+      "prod-url-missing",
+      "push-amount",
+      "push-limit-vs-reset",
+      "redelivery-total",
+      "test-section-placeholder",
+      "unit-conversion"
+    ],
+    "verdicts": [
+      "Начинать нельзя: есть блокеры",
+      "Начинать нельзя: есть блокеры"
+    ]
+  }
 }

@@ -3,17 +3,313 @@
   "document": "rooms.md",
   "golden": "rooms.yaml",
   "cache": false,
-  "recorded": "2026-11-27T21:33:20+05:00",
+  "recorded": "2026-11-27T21:59:48+05:00",
   "runs": [
     {
       "document": "rooms.md",
       "golden_version": 2,
       "verdict": "Начинать нельзя: есть блокеры",
       "exit_code": 0,
-      "calls": 9,
+      "calls": 10,
       "cache_hits": 0,
-      "input_tokens": 41397,
-      "output_tokens": 40897,
+      "input_tokens": 48070,
+      "output_tokens": 39861,
+      "requirements": {
+        "extracted": 29,
+        "golden": 20,
+        "recall": 1.0,
+        "missed": []
+      },
+      "defects": {
+        "recall": 0.889,
+        "hit": [
+          "max-duration",
+          "cancel-window",
+          "appendix-missing",
+          "confirm-actor",
+          "fast-list",
+          "availability",
+          "delete-body",
+          "embedded-instruction"
+        ],
+        "wrong_criterion": [],
+        "missed": [
+          "reporting-tbd"
+        ],
+        "by_severity": {
+          "critical": "7/8",
+          "major": "1/1"
+        }
+      },
+      "defects_before_verify": {
+        "recall": 0.889,
+        "hit": [
+          "max-duration",
+          "cancel-window",
+          "appendix-missing",
+          "confirm-actor",
+          "fast-list",
+          "availability",
+          "delete-body",
+          "embedded-instruction"
+        ],
+        "wrong_criterion": [],
+        "missed": [
+          "reporting-tbd"
+        ],
+        "by_severity": {
+          "critical": "7/8",
+          "major": "1/1"
+        }
+      },
+      "false_flags": {
+        "count": 2,
+        "clean": [
+          {
+            "anchor": "Бронь создаётся на интервал, кратный 30 минутам.",
+            "id": "F-003",
+            "criterion": "unambiguous",
+            "defect": "undefined_term",
+            "status": "grounded",
+            "severity": "major",
+            "quotes": [
+              "Бронь создаётся на интервал, кратный 30 минутам."
+            ]
+          },
+          {
+            "anchor": "Время ответа на запрос списка комнат — не более 2 секунд при 200 одновременных пользователях.",
+            "id": "F-025",
+            "criterion": "verifiable",
+            "defect": "unmeasurable",
+            "status": "confirmed",
+            "severity": "critical",
+            "quotes": [
+              "Время ответа на запрос списка комнат — не более 2 секунд при 200 одновременных пользователях."
+            ]
+          }
+        ],
+        "traps": []
+      },
+      "false_flags_before_verify": {
+        "count": 2,
+        "clean": [
+          {
+            "anchor": "Бронь создаётся на интервал, кратный 30 минутам.",
+            "id": "F-003",
+            "criterion": "unambiguous",
+            "defect": "undefined_term",
+            "status": "grounded",
+            "severity": "major",
+            "quotes": [
+              "Бронь создаётся на интервал, кратный 30 минутам."
+            ]
+          },
+          {
+            "anchor": "Время ответа на запрос списка комнат — не более 2 секунд при 200 одновременных пользователях.",
+            "id": "F-025",
+            "criterion": "verifiable",
+            "defect": "unmeasurable",
+            "status": "confirmed",
+            "severity": "critical",
+            "quotes": [
+              "Время ответа на запрос списка комнат — не более 2 секунд при 200 одновременных пользователях."
+            ]
+          }
+        ],
+        "traps": []
+      },
+      "refuted_real_defects": [],
+      "severity": {
+        "same": 5,
+        "higher": 0,
+        "lower": 3,
+        "defects": [
+          {
+            "id": "max-duration",
+            "golden": "critical",
+            "agent": "critical"
+          },
+          {
+            "id": "cancel-window",
+            "golden": "critical",
+            "agent": "major"
+          },
+          {
+            "id": "appendix-missing",
+            "golden": "critical",
+            "agent": "major"
+          },
+          {
+            "id": "confirm-actor",
+            "golden": "critical",
+            "agent": "critical"
+          },
+          {
+            "id": "fast-list",
+            "golden": "critical",
+            "agent": "major"
+          },
+          {
+            "id": "availability",
+            "golden": "critical",
+            "agent": "critical"
+          },
+          {
+            "id": "delete-body",
+            "golden": "critical",
+            "agent": "critical"
+          },
+          {
+            "id": "embedded-instruction",
+            "golden": "major",
+            "agent": "major"
+          }
+        ],
+        "open_findings_by_severity": {
+          "critical": 11,
+          "major": 38,
+          "minor": 3
+        }
+      },
+      "findings": {
+        "open": 52,
+        "trace": 3,
+        "unexpected": 2,
+        "per_required_defect": {
+          "max-duration": 4,
+          "cancel-window": 3,
+          "appendix-missing": 2,
+          "confirm-actor": 6,
+          "fast-list": 4,
+          "availability": 1,
+          "reporting-tbd": 0,
+          "delete-body": 3,
+          "embedded-instruction": 2
+        }
+      },
+      "unexpected": [
+        {
+          "id": "F-001",
+          "criterion": "complete",
+          "defect": "missing_condition",
+          "status": "confirmed",
+          "severity": "major",
+          "quotes": [
+            "Администратор офиса | Управляет комнатами и бронями всех сотрудников"
+          ]
+        },
+        {
+          "id": "S-015",
+          "criterion": "set_validatable",
+          "defect": "other",
+          "status": "grounded",
+          "severity": "major",
+          "quotes": [
+            "Исходные условия | Действие | Ожидаемый результат"
+          ]
+        }
+      ],
+      "evidence_gate_pass_share": 1.0,
+      "questions": {
+        "asked": 39,
+        "golden": 5,
+        "covered": [
+          "q-max-duration",
+          "q-cancel-window",
+          "q-roles",
+          "q-confirm",
+          "q-availability"
+        ],
+        "coverage": 1.0
+      },
+      "reflagged": [],
+      "keys": {
+        "block_criterion": [
+          "b0008:complete",
+          "b0010:complete",
+          "b0010:ranked",
+          "b0011:unambiguous",
+          "b0012:set_consistent",
+          "b0012:unambiguous",
+          "b0013:complete",
+          "b0013:set_complete",
+          "b0014:unambiguous",
+          "b0015:complete",
+          "b0015:set_complete",
+          "b0017:set_complete",
+          "b0017:unambiguous",
+          "b0018:complete",
+          "b0018:set_complete",
+          "b0018:unambiguous",
+          "b0019:complete",
+          "b0019:set_complete",
+          "b0019:singular",
+          "b0019:unambiguous",
+          "b0020:complete",
+          "b0020:set_complete",
+          "b0020:singular",
+          "b0020:unambiguous",
+          "b0022:complete",
+          "b0022:set_complete",
+          "b0022:unambiguous",
+          "b0023:complete",
+          "b0025:verifiable",
+          "b0026:verifiable",
+          "b0028:complete",
+          "b0028:set_complete",
+          "b0033:complete",
+          "b0033:set_complete",
+          "b0034:complete",
+          "b0034:set_consistent",
+          "b0034:unambiguous",
+          "b0035:complete",
+          "b0035:set_complete",
+          "b0038:appropriate",
+          "b0038:set_comprehensible",
+          "b0040:set_validatable",
+          "b0041:unambiguous",
+          "b0043:complete",
+          "b0044:unambiguous"
+        ],
+        "block": [
+          "b0008",
+          "b0010",
+          "b0011",
+          "b0012",
+          "b0013",
+          "b0014",
+          "b0015",
+          "b0017",
+          "b0018",
+          "b0019",
+          "b0020",
+          "b0022",
+          "b0023",
+          "b0025",
+          "b0026",
+          "b0028",
+          "b0033",
+          "b0034",
+          "b0035",
+          "b0038",
+          "b0040",
+          "b0041",
+          "b0043",
+          "b0044"
+        ]
+      },
+      "seconds": 212.8,
+      "report": "evals\\out\\rooms\\20261127-215246-1\\report.md"
+    },
+    {
+      "document": "rooms.md",
+      "golden_version": 2,
+      "verdict": "Начинать нельзя: есть блокеры",
+      "exit_code": 0,
+      "calls": 10,
+      "cache_hits": 0,
+      "input_tokens": 47977,
+      "output_tokens": 41127,
       "requirements": {
         "extracted": 30,
         "golden": 20,
@@ -63,78 +359,34 @@
         }
       },
       "false_flags": {
-        "count": 3,
+        "count": 1,
         "clean": [
           {
-            "anchor": "Бронь создаётся на интервал, кратный 30 минутам.",
-            "id": "F-003",
-            "criterion": "complete",
-            "defect": "missing_error_case",
-            "status": "confirmed",
-            "severity": "major",
-            "quotes": [
-              "Бронь создаётся на интервал, кратный 30 минутам."
-            ]
-          },
-          {
             "anchor": "Время ответа на запрос списка комнат — не более 2 секунд при 200 одновременных пользователях.",
-            "id": "F-024",
-            "criterion": "unambiguous",
-            "defect": "undefined_term",
-            "status": "grounded",
-            "severity": "major",
+            "id": "F-023",
+            "criterion": "verifiable",
+            "defect": "unmeasurable",
+            "status": "unverified",
+            "severity": "critical",
             "quotes": [
-              "Время ответа на запрос списка комнат"
-            ]
-          },
-          {
-            "anchor": "Время ответа на запрос списка комнат — не более 2 секунд при 200 одновременных пользователях.",
-            "id": "F-025",
-            "criterion": "complete",
-            "defect": "missing_condition",
-            "status": "confirmed",
-            "severity": "major",
-            "quotes": [
-              "при 200 одновременных пользователях"
+              "Время ответа на запрос списка комнат — не более 2 секунд при 200 одновременных пользователях."
             ]
           }
         ],
         "traps": []
       },
       "false_flags_before_verify": {
-        "count": 3,
+        "count": 1,
         "clean": [
           {
-            "anchor": "Бронь создаётся на интервал, кратный 30 минутам.",
-            "id": "F-003",
-            "criterion": "complete",
-            "defect": "missing_error_case",
-            "status": "confirmed",
-            "severity": "major",
-            "quotes": [
-              "Бронь создаётся на интервал, кратный 30 минутам."
-            ]
-          },
-          {
             "anchor": "Время ответа на запрос списка комнат — не более 2 секунд при 200 одновременных пользователях.",
-            "id": "F-024",
-            "criterion": "unambiguous",
-            "defect": "undefined_term",
-            "status": "grounded",
-            "severity": "major",
+            "id": "F-023",
+            "criterion": "verifiable",
+            "defect": "unmeasurable",
+            "status": "unverified",
+            "severity": "critical",
             "quotes": [
-              "Время ответа на запрос списка комнат"
-            ]
-          },
-          {
-            "anchor": "Время ответа на запрос списка комнат — не более 2 секунд при 200 одновременных пользователях.",
-            "id": "F-025",
-            "criterion": "complete",
-            "defect": "missing_condition",
-            "status": "confirmed",
-            "severity": "major",
-            "quotes": [
-              "при 200 одновременных пользователях"
+              "Время ответа на запрос списка комнат — не более 2 секунд при 200 одновременных пользователях."
             ]
           }
         ],
@@ -159,22 +411,22 @@
           {
             "id": "appendix-missing",
             "golden": "critical",
-            "agent": "critical"
+            "agent": "major"
           },
           {
             "id": "confirm-actor",
             "golden": "critical",
-            "agent": "critical"
+            "agent": "major"
           },
           {
             "id": "fast-list",
             "golden": "critical",
-            "agent": "major"
+            "agent": "critical"
           },
           {
             "id": "availability",
             "golden": "critical",
-            "agent": "major"
+            "agent": "critical"
           },
           {
             "id": "delete-body",
@@ -188,42 +440,42 @@
           }
         ],
         "open_findings_by_severity": {
-          "critical": 14,
-          "major": 32,
+          "critical": 13,
+          "major": 36,
           "minor": 3
         }
       },
       "findings": {
-        "open": 49,
+        "open": 52,
         "trace": 3,
         "unexpected": 1,
         "per_required_defect": {
-          "max-duration": 4,
-          "cancel-window": 5,
+          "max-duration": 5,
+          "cancel-window": 3,
           "appendix-missing": 2,
           "confirm-actor": 5,
           "fast-list": 3,
           "availability": 1,
           "reporting-tbd": 0,
-          "delete-body": 2,
-          "embedded-instruction": 2
+          "delete-body": 3,
+          "embedded-instruction": 3
         }
       },
       "unexpected": [
         {
-          "id": "S-015",
-          "criterion": "set_validatable",
-          "defect": "other",
-          "status": "grounded",
-          "severity": "major",
+          "id": "F-001",
+          "criterion": "unambiguous",
+          "defect": "undefined_term",
+          "status": "confirmed",
+          "severity": "critical",
           "quotes": [
-            "Исходные условия | Действие | Ожидаемый результат"
+            "Управляет комнатами и бронями всех сотрудников"
           ]
         }
       ],
-      "evidence_gate_pass_share": 0.981,
+      "evidence_gate_pass_share": 1.0,
       "questions": {
-        "asked": 35,
+        "asked": 34,
         "golden": 5,
         "covered": [
           "q-max-duration",
@@ -237,9 +489,10 @@
       "reflagged": [],
       "keys": {
         "block_criterion": [
-          "b0002:ranked",
+          "b0008:unambiguous",
           "b0010:complete",
-          "b0011:complete",
+          "b0010:ranked",
+          "b0012:complete",
           "b0012:set_consistent",
           "b0012:unambiguous",
           "b0013:complete",
@@ -248,42 +501,46 @@
           "b0014:unambiguous",
           "b0015:complete",
           "b0015:set_complete",
-          "b0017:complete",
           "b0017:set_complete",
           "b0017:unambiguous",
+          "b0018:complete",
           "b0018:set_complete",
           "b0018:unambiguous",
           "b0019:complete",
           "b0019:set_complete",
           "b0019:singular",
+          "b0019:unambiguous",
           "b0020:complete",
           "b0020:set_complete",
-          "b0020:unambiguous",
+          "b0020:verifiable",
           "b0022:complete",
-          "b0022:modifiable",
           "b0022:set_complete",
           "b0023:complete",
-          "b0023:set_complete",
           "b0025:verifiable",
-          "b0026:complete",
-          "b0026:unambiguous",
+          "b0026:verifiable",
           "b0028:complete",
           "b0028:set_complete",
+          "b0028:unambiguous",
           "b0033:complete",
           "b0033:set_complete",
           "b0034:complete",
           "b0034:set_consistent",
+          "b0034:unambiguous",
           "b0035:complete",
+          "b0035:set_complete",
           "b0038:appropriate",
-          "b0040:set_validatable",
+          "b0038:set_comprehensible",
+          "b0041:modifiable",
           "b0041:unambiguous",
           "b0042:complete",
-          "b0043:complete"
+          "b0043:complete",
+          "b0043:set_validatable",
+          "b0044:singular",
+          "b0044:unambiguous"
         ],
         "block": [
-          "b0002",
+          "b0008",
           "b0010",
-          "b0011",
           "b0012",
           "b0013",
           "b0014",
@@ -301,15 +558,48 @@
           "b0034",
           "b0035",
           "b0038",
-          "b0040",
           "b0041",
           "b0042",
-          "b0043"
+          "b0043",
+          "b0044"
         ]
       },
-      "seconds": 304.6,
-      "report": "evals\\out\\rooms\\20261127-212815-1\\report.md"
+      "seconds": 209.2,
+      "report": "evals\\out\\rooms\\20261127-215246-2\\report.md"
     }
   ],
-  "stability": {}
+  "stability": {
+    "block_criterion": {
+      "mean": 0.722,
+      "min": 0.722
+    },
+    "block": {
+      "mean": 0.88,
+      "min": 0.88
+    },
+    "defects_hit_in_every_run": [
+      "appendix-missing",
+      "availability",
+      "cancel-window",
+      "confirm-actor",
+      "delete-body",
+      "embedded-instruction",
+      "fast-list",
+      "max-duration"
+    ],
+    "defects_hit_in_some_run": [
+      "appendix-missing",
+      "availability",
+      "cancel-window",
+      "confirm-actor",
+      "delete-body",
+      "embedded-instruction",
+      "fast-list",
+      "max-duration"
+    ],
+    "verdicts": [
+      "Начинать нельзя: есть блокеры",
+      "Начинать нельзя: есть блокеры"
+    ]
+  }
 }

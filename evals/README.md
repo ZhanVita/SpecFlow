@@ -116,6 +116,27 @@ Measured at commit `66234ab`, cache off, one run per document. The three-run rec
 - The critical list prints one line per place, with the other finding ids about that place appended.
 - Question priority is still mostly high and medium: priority follows linked findings, which on these defect-dense documents are rarely minor.
 
+## Speed: concurrency 8, set review first, trace in its own call (2026-11-27)
+
+Measured at commit `f62ad1e`, cache off, against the fresh runs above (`results/before-speed/`). Hand-checked.
+
+| | sample, Markdown ×2 | sample, PDF ×1 | rooms ×2 |
+| :--- | :--- | :--- | :--- |
+| Seconds, before → after | 443 → 274, 300 | 398 → 311 | 305 → 213, 209 |
+| Calls; tokens in / out | 12–14; 84–96k / 52–56k | 13; 91k / 55k | 10; 48k / 40–41k |
+| Defect recall, hand-checked (before: 0.8 / 0.8 / 0.78–0.89) | 0.8, 0.9 | 0.8 | 0.89, 0.78 |
+| Severity vs golden v3 (same / higher / lower) | 8/0/0, 8/0/2 | 8/0/0 | 5/0/3, 5/0/3 |
+| Critical places | the same four core places as before | same | same seeded blockers |
+| Question coverage | 0.875, 1.0 | 0.875 | 1.0 |
+| Stability, block / block+criterion | 0.82 / 0.48 | — | 0.88 / 0.72 |
+
+- **About 30% faster with no quality change beyond run-to-run noise.** Set review used to wait for a slot behind the review batches (it started at 150 s in a 398 s run). It now starts with them, and its longest part, the trace table, runs as a separate call.
+- **Testing placeholder:** run 2 on Markdown found it for the first time ("Раздел тестирования оставлен для заполнения").
+- **Unit conversion:** the automatic "hit" in that run is again a finding about the sent flag that quotes the same sentence; still missed.
+- **False flags are up (sample 2–3, PDF 4), mostly from one scoring artifact.** Month-boundary findings quote the whole Ф-2 block, which contains the clean sentence about transfers. The genuine false flags are the two seen before: the "no priorities" example and the switch-check gap.
+- **Input tokens rise by about 5–10%,** because the trace call repeats the stable prompt prefix.
+- **Criterion-label stability is lower (0.48)** over only two runs; place stability is higher (0.82). Neither moves recall.
+
 ## Golden file changes
 
 | Version | Change | Reason |
