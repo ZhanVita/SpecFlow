@@ -36,7 +36,7 @@ from specflow.models import (
     VerifyResult,
 )
 from specflow.stages.severity import DefectClass, defect_class
-from specflow.stages.verdict import OPEN, in_places, n_findings, places, same_place
+from specflow.stages.verdict import OPEN, in_places, n_findings, place_groups, places, same_place
 
 
 def _by_place(findings: list[Finding]) -> list[Finding]:
@@ -556,16 +556,19 @@ def _summary(doc: SourceDocument, sl: SliceResult | None, rv: ReviewResult | Non
             out += [f"**Критичные дефекты** (непроверяемые, противоречивые, неполные формулировки): "
                     f"{n_findings(len(critical))} {in_places(places(critical))} документа. Критичным код считает противоречие, "
                     "подтверждённое цитатами с обеих сторон, и непроверяемую или неполную формулировку, по которой "
-                    "до исправления нельзя написать тест «прошёл / не прошёл». Находки об одном месте стоят рядом.", ""]
+                    "до исправления нельзя написать тест «прошёл / не прошёл». Одна строка — одно место документа; одно место "
+                    "может относиться к двум классам.", ""]
             for klass, title in CRITICAL_GROUPS:
                 group = [f for f in critical if _klass(f) == klass]
                 if not group:
                     continue
                 out += [f"*{title}* — {n_findings(len(group))} {in_places(places(group))}:", ""]
-                for f in _by_place(group):
+                for same in place_groups(group):
+                    f = same[0]
                     where = _req_refs(f) if f.requirement_ids else "набор"
+                    also = f" Также об этом месте: {', '.join(o.id for o in same[1:])}." if len(same) > 1 else ""
                     out.append(f"- {f.id} ({where}, {criteria().name(f.criterion_id)}): {esc(f.explanation)} — "
-                               f"_{status_short(f)}_")
+                               f"_{status_short(f)}_.{also}")
                 out.append("")
         else:
             out += ["**Критичных дефектов не найдено.**", ""]

@@ -112,15 +112,29 @@ def same_place(a: Finding, b: Finding) -> bool:
     return any(x.block_id == y.block_id and x.start < y.end and y.start < x.end for x in a.evidence for y in b.evidence)
 
 
-def places(findings: list[Finding]) -> int:
-    """How many distinct places the findings point at: groups of findings
-    linked by overlapping evidence."""
+def place_groups(findings: list[Finding]) -> list[list[Finding]]:
+    """Findings grouped by place: linked by overlapping evidence. Groups and
+    the findings inside them keep the input order."""
     groups: list[list[Finding]] = []
     for f in findings:
         hit = [g for g in groups if any(same_place(f, o) for o in g)]
-        merged = [f] + [o for g in hit for o in g]
-        groups = [g for g in groups if g not in hit] + [merged]
-    return len(groups)
+        if not hit:
+            groups.append([f])
+            continue
+        first = hit[0]
+        first.append(f)
+        for g in hit[1:]:
+            first.extend(g)
+            groups.remove(g)
+    order = {f.id: i for i, f in enumerate(findings)}
+    for g in groups:
+        g.sort(key=lambda f: order[f.id])
+    return sorted(groups, key=lambda g: order[g[0].id])
+
+
+def places(findings: list[Finding]) -> int:
+    """How many distinct places the findings point at."""
+    return len(place_groups(findings))
 
 
 def in_places(n: int) -> str:

@@ -102,7 +102,18 @@ Measured at commit `66234ab`, cache off, one run per document. The three-run rec
 - The Markdown run's automatic "unit-conversion" hit is again a finding about whether the stored month includes the year, which quotes the same sentence; by hand it is a miss.
 - On the sample, the critical list is now 15 findings in 4 places. Thirteen are confirmed contradictions in 3 places: the month rule against its example, the monthly push limit against the push after a threshold change, and the status-200 example with an error body. The other two are the missing read contract, as incomplete. Ambiguities that only touch money, such as which amount the push carries or when a refund counts, are now major.
 - Severity agreement is measured against golden v3, whose labels apply the same README classes. It is therefore partly circular: it shows the agent applies the rule consistently, not that the rule is right. The earlier "higher than golden in 4–6 of 9" was measured against labels that predate this reading and is superseded.
-- Rooms: the agent rates 3 of the 8 golden-critical defects major. These are incomplete formulations where the model did not claim that no test could be written (`blocks_test_design` false). That is the direction D17 says would reverse it, if it holds on more documents.
+- Rooms: the agent rates 3 of the 8 golden-critical defects major, and on all three the model answered `blocks_test_design` false.
+  - "Быстро" was judged testable because section 5 gives 2 seconds; availability likewise.
+  - The cancellation window was filed as an incomplete relation between two rules, not as a contradiction.
+  - The model's fact call decides, not a code path. If this repeats on more documents, it is the condition under which D17 reverses.
+- No finding in the ten saved runs is both blocking and a contradiction claim, so the class order (contradiction first) demotes nothing.
+- On the organizer's document the critical list holds no unverifiable entry. Its only incomplete entry is the missing read contract. About 25 incomplete findings stay major, among them:
+  - which amount the push carries;
+  - whether the stored month includes the year;
+  - the Prod URL dash;
+  - the missing refund and event contracts.
+- Critical places per run on the sample, all ten runs: the month rule against its example, the monthly push limit, the status-200 error example, and the missing read contract (cited from one or two blocks). Single runs add one more place: the switch check, the 200/201 sentence, or the 400 example.
+- The critical list prints one line per place, with the other finding ids about that place appended.
 - Question priority is still mostly high and medium: priority follows linked findings, which on these defect-dense documents are rarely minor.
 
 ## Golden file changes

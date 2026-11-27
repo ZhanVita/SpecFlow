@@ -304,3 +304,12 @@ def test_places_phrase_agrees_with_the_number():
     assert [n_findings(n) for n in (1, 3, 12, 25, 22)] == ["1 находка", "3 находки", "12 находок", "25 находок", "22 находки"]
     assert [in_places(n) for n in (1, 2, 11, 14, 21)] == ["в 1 месте", "в 2 местах", "в 11 местах", "в 14 местах",
                                                          "в 21 месте"]
+
+
+def test_place_groups_keep_one_line_per_place():
+    from specflow.stages.verdict import place_groups
+
+    a = review_finding("F-001", sev=Severity.critical)
+    b = review_finding("F-002", quote="refunded within 5 days", sev=Severity.critical)
+    c = review_finding("F-003", quote="within 3 days", sev=Severity.critical)
+    assert [[f.id for f in g] for g in place_groups([a, b, c])] == [["F-001", "F-003"], ["F-002"]]
