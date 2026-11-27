@@ -269,3 +269,28 @@ def test_unportable_schema_is_refused():
 
     with pytest.raises(SchemaError):
         model_schema(Open)
+
+
+def test_time_limit_ends_the_stage_with_a_typed_error():
+    import asyncio
+
+    from pydantic import BaseModel
+
+    from specflow.llm.backends.fake import FakeBackend, ok
+    from specflow.llm.cache import CallCache
+    from specflow.llm.journal import Journal
+    from specflow.llm.scheduler import Scheduler, SchedulerConfig
+    from specflow.llm.structured import StageError, StageFailure, structured
+
+    class Out(BaseModel):
+        x: int
+
+    backend = FakeBackend([ok({"x": 1})])
+    scheduler = Scheduler(backend, SchedulerConfig(time_limit_s=0.0), Journal(None), CallCache(None))
+    try:
+        asyncio.run(structured(scheduler, stage="review", system="s", prompt="p", output=Out))
+    except StageError as exc:
+        assert exc.failure == StageFailure.time_limit
+    else:
+        raise AssertionError("the time limit did not stop the call")
+    assert backend.requests == []  # no call was made after the deadline

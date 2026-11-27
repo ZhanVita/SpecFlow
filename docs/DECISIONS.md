@@ -94,7 +94,7 @@ Each entry records what was decided, why, and what would reverse it. The archite
 ## D17. Severity follows the task's own definition of a critical defect
 
 - **Decision.** The task names critical defects as unverifiable, contradictory and incomplete formulations. Code assigns each finding one of those classes from its criterion and defect type. A finding is critical only if it is a contradiction confirmed on both sides, or an unverifiable or incomplete formulation for which no pass/fail test can be written until it is fixed.
-- **Why.** An earlier rule also made "two readings × money" critical. On a banking document almost every statement touches money, so half of all findings were critical and the list stopped ranking. With the class gate, the organizer's sample shows 10–16 critical findings in the same four places in every run.
+- **Why.** An earlier rule also made "two readings × money" critical. On a banking document almost every statement touches money, so half of all findings were critical and the list stopped ranking. With the class gate, the organizer's sample shows 10–16 critical findings per run. They fall in 4–7 places: the same four core places in every run (the month rule against its example, the monthly push limit, the error example under status 200, the missing read contract), plus one to three that vary between runs.
 
 ## D18. Eight parallel calls; set review first; the trace table in its own call
 

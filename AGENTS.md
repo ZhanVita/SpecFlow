@@ -13,7 +13,7 @@ SpecFlow is a requirements-review agent built for the BCC-HUB x MNU FinTech Hack
 ## Verify in three commands
 
 ```bash
-uv run --locked pytest                                                # 227 tests, no API key needed
+uv run --locked pytest                                                # 228 tests, no API key needed
 uv run --locked specflow tests/fixtures/missing.pdf out/r.md; echo $? # unusable input: diagnostic report, exit 2
 uv run --locked specflow --check-model                                # with a key in .env: one structured call
 ```
@@ -79,7 +79,7 @@ flowchart LR
 | :--- | :--- |
 | Reproducibility | Locked dependencies (`uv.lock`). Each report's passport carries the agent commit, the prompt-bundle hash, the criteria version and the serving model per stage. |
 | Determinism | Findings are sorted by source position before numbering, so parallel completion order never changes the report. |
-| Cost and time | About 12 calls and 4.5–5 minutes per run on the task document, with 8 parallel calls. Content-addressed cache: a re-run resumes finished work. |
+| Cost and time | 12–14 calls and 4.5–5 minutes per run on the task document, with 8 parallel calls. Content-addressed cache: a re-run resumes finished work. |
 | Resilience | Backoff with jitter honouring retry hints; budget and time-limit guards that grow with document size; model fallback only for unavailable models, never on throttling. |
 | Observability | JSONL journal per attempt (stage, fingerprints, model, timing, tokens, outcome); prompts and responses kept in the git-ignored run directory with keys redacted. |
 | Security | Document text is passed as delimited data. No model call has tools. Embedded instructions are reported as findings. HTML in the document is escaped in the report. |
