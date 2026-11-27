@@ -1,0 +1,96 @@
+"""The verdict, in code, from findings and coverage (ARCHITECTURE §6).
+
+What later stages provide (set review, verification, answered questions)
+arrives as inputs, so all four states are testable now.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from specflow.criteria import criteria
+from specflow.models import Finding, FindingStatus, RequirementReview, Severity, Verdict, VerdictDecision
+
+OPEN = {FindingStatus.grounded, FindingStatus.confirmed, FindingStatus.unverified}
+SEVERITY_ORDER = {Severity.critical: 0, Severity.major: 1, Severity.minor: 2}
+
+
+@dataclass
+class Coverage:
+    requirements: int
+    unchecked_requirements: list[str] = field(default_factory=list)
+    set_review_done: bool = False
+    unchecked_set_scopes: list[str] = field(default_factory=list)
+    unreadable_pages: list[int] = field(default_factory=list)
+    degraded_stages: list[str] = field(default_factory=list)
+    high_priority_open_questions: int = 0
+
+
+def is_confirmed_critical(f: Finding) -> bool:
+    """Critical and settled: confirmed by the verifier, or needing no verification."""
+    if f.severity != Severity.critical or f.status not in OPEN:
+        return False
+    return f.status == FindingStatus.confirmed or (f.status == FindingStatus.grounded and not f.verify_reasons)
+
+
+def is_unverified_critical(f: Finding) -> bool:
+    return f.severity == Severity.critical and f.status in OPEN and not is_confirmed_critical(f)
+
+
+def decide(findings: list[Finding], coverage: Coverage) -> Verdict:
+    open_findings = [f for f in findings if f.status in OPEN]
+    gaps: list[str] = []
+    if coverage.unchecked_requirements:
+        gaps.append(f"Не проверены требования: {', '.join(coverage.unchecked_requirements)}.")
+    if not coverage.set_review_done:
+        gaps.append("Набор требований целиком не проверен: проверка набора в этой версии агента ещё не подключена.")
+    if coverage.unchecked_set_scopes:
+        gaps.append(f"Не проверены области набора: {', '.join(coverage.unchecked_set_scopes)}.")
+    if coverage.unreadable_pages:
+        gaps.append(f"Нечитаемые страницы: {', '.join(map(str, coverage.unreadable_pages))}.")
+    unverified = [f for f in open_findings if is_unverified_critical(f)]
+    if unverified:
+        shown = ", ".join(f.id for f in unverified[:8]) + ("…" if len(unverified) > 8 else "")
+        gaps.append(f"Критичные дефекты ещё не проверены поиском контрпримера: {len(unverified)} ({shown}).")
+    notes = ["Этапы выполнены не полностью: " + "; ".join(coverage.degraded_stages) + "."] if coverage.degraded_stages else []
+
+    fix = fix_first(open_findings)
+    if gaps:
+        return Verdict(decision=VerdictDecision.insufficient, reasons=gaps + notes, fix_first=fix)
+
+    critical = [f for f in open_findings if is_confirmed_critical(f)]
+    if critical:
+        return Verdict(
+            decision=VerdictDecision.blocked,
+            reasons=[f"Подтверждённых критичных дефектов: {len(critical)}."] + notes,
+            fix_first=fix,
+        )
+    majors = [f for f in open_findings if f.severity == Severity.major]
+    if majors or coverage.high_priority_open_questions:
+        why = []
+        if majors:
+            why.append(f"Существенных дефектов: {len(majors)}.")
+        if coverage.high_priority_open_questions:
+            why.append(f"Открытых вопросов высокого приоритета: {coverage.high_priority_open_questions}.")
+        return Verdict(decision=VerdictDecision.with_reservations, reasons=why + notes, fix_first=fix)
+    return Verdict(
+        decision=VerdictDecision.ready,
+        reasons=["Критичных и существенных дефектов не найдено."] + notes,
+        fix_first=fix,
+    )
+
+
+def fix_first(findings: list[Finding], limit: int = 5) -> list[str]:
+    ranked = sorted(
+        (f for f in findings if f.severity in (Severity.critical, Severity.major)),
+        key=lambda f: (SEVERITY_ORDER[f.severity], f.id),
+    )
+    out = []
+    for f in ranked[:limit]:
+        where = ", ".join(f.requirement_ids) or "набор"
+        out.append(f"{where} — {criteria().name(f.criterion_id)}: {f.explanation}")
+    return out
+
+
+def unchecked(reviews: list[RequirementReview]) -> list[str]:
+    return [r.requirement_id for r in reviews if not r.checked]

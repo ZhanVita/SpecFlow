@@ -49,7 +49,9 @@ class GeminiBackend:
     def __init__(self, api_key: str, model: str | None = None, http_client: Any = None):
         self.model = model or DEFAULT_MODEL
         self._key = api_key
-        self.capabilities = Capabilities(native_schema=True, reports_usage=True, reports_model_version=True)
+        self.capabilities = Capabilities(
+            native_schema=True, reports_usage=True, reports_model_version=True, default_concurrency=1
+        )  # free-tier keys allow few requests per minute
         options = types.HttpOptions(
             retry_options=types.HttpRetryOptions(attempts=1),
             httpx_async_client=http_client,

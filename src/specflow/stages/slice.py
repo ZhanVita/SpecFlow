@@ -23,6 +23,7 @@ answers, so they are tested without a backend.
 
 from __future__ import annotations
 
+import asyncio
 import re
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -93,6 +94,7 @@ class Markers:
     modal: re.Pattern[str]
     identifier: re.Pattern[str]
     numeric_limit: re.Pattern[str]
+    condition: re.Pattern[str]
     version: int
 
     def found(self, text: str, kind: BlockKind | None = None) -> list[str]:
@@ -117,6 +119,7 @@ def markers() -> Markers:
     return Markers(
         modal=words(data["modal"]),
         identifier=re.compile(r"(?<!\w)(?:" + "|".join(data["identifier"]) + r")(?!\w)"),
+        condition=words(data["condition"]),
         numeric_limit=re.compile("|".join(data["numeric_limit"]), re.IGNORECASE),
         version=int(data["version"]),
     )
@@ -451,45 +454,62 @@ REPAIR_NOTE = (
 )
 
 
+async def _slice_window(doc: SourceDocument, window: list[Block], ids: list[str], scheduler: Scheduler,
+                        system: str, n: int) -> tuple[list[SliceAnswer], list[str]]:
+    answers: list[SliceAnswer] = []
+    degraded: list[str] = []
+    try:
+        first = await structured(
+            scheduler, stage=STAGE, system=system, prompt=build_prompt(doc, window, set(ids)),
+            output=SliceAnswer, max_output_tokens=MAX_OUTPUT_TOKENS,
+        )
+        answers.append(first.value)
+        degraded += [f"нарезка, окно {n}: {note}" for note in first.notes]
+        answered = {d.block_id for d in first.value.dispositions}
+        missing = [i for i in ids if i not in answered]
+        if missing:
+            second = await structured(
+                scheduler, stage=STAGE, system=system,
+                prompt=build_prompt(doc, window, set(missing), repair_note=REPAIR_NOTE),
+                output=SliceAnswer, max_output_tokens=MAX_OUTPUT_TOKENS,
+            )
+            answers.append(second.value)
+    except FatalModelError:
+        raise
+    except StageError as exc:
+        degraded.append(f"нарезка, окно {n}: {exc.failure.value}: {exc.detail[:200]}")
+    return answers, degraded
+
+
 async def run_slice(doc: SourceDocument, scheduler: Scheduler) -> SliceResult:
     system = load("slice")["system"]
     windows = plan_windows(doc, WINDOW_CHARS)
     scheduler.ensure_capacity(2 * len(windows), stage=STAGE)
+    scheduler.ensure_time(len(windows), stage=STAGE)
     dispositions: dict[str, Disposition] = {}
+    for b in doc.blocks:
+        if not sendable(b):
+            dispositions[b.id] = code_disposition(b)
+
+    work = [(n, w, [b.id for b in w if sendable(b)]) for n, w in enumerate(windows, 1)]
+    work = [item for item in work if item[2]]
+    settled = await asyncio.gather(
+        *(_slice_window(doc, w, ids, scheduler, system, n) for n, w, ids in work), return_exceptions=True
+    )
+    fatal = next((s for s in settled if isinstance(s, FatalModelError)), None)
+    if fatal is not None:
+        raise fatal
+
     drafts: list[Draft] = []
     rejected: list[RejectedQuote] = []
     degraded: list[str] = []
     dropped = relocated = 0
-
-    for n, window in enumerate(windows, 1):
-        ids = [b.id for b in window if sendable(b)]
-        for b in window:
-            if not sendable(b):
-                dispositions[b.id] = code_disposition(b)
-        if not ids:
-            continue
-        answers: list[SliceAnswer] = []
-        try:
-            first = await structured(
-                scheduler, stage=STAGE, system=system, prompt=build_prompt(doc, window, set(ids)),
-                output=SliceAnswer, max_output_tokens=MAX_OUTPUT_TOKENS,
-            )
-            answers.append(first.value)
-            degraded += [f"нарезка, окно {n}: {note}" for note in first.notes]
-            answered = {d.block_id for d in first.value.dispositions}
-            missing = [i for i in ids if i not in answered]
-            if missing:
-                second = await structured(
-                    scheduler, stage=STAGE, system=system,
-                    prompt=build_prompt(doc, window, set(missing), repair_note=REPAIR_NOTE),
-                    output=SliceAnswer, max_output_tokens=MAX_OUTPUT_TOKENS,
-                )
-                answers.append(second.value)
-        except FatalModelError:
-            raise
-        except StageError as exc:
-            degraded.append(f"нарезка, окно {n}: {exc.failure.value}: {exc.detail[:200]}")
-
+    for (n, _window, ids), item in zip(work, settled):
+        if isinstance(item, BaseException):
+            answers, notes = [], [f"нарезка, окно {n}: {type(item).__name__}: {str(item)[:200]}"]
+        else:
+            answers, notes = item
+        degraded += notes
         gated = gate(doc, ids, answers)
         dispositions.update(gated.dispositions)
         drafts += gated.drafts

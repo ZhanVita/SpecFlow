@@ -237,3 +237,120 @@ class SliceResult(Strict):
     relocated_quotes: int = 0
     windows: int = 0
     degraded: list[str] = Field(default_factory=list)
+
+
+class DefectType(StrEnum):
+    vague_term = "vague_term"
+    undefined_term = "undefined_term"
+    missing_condition = "missing_condition"
+    missing_actor = "missing_actor"
+    missing_value_or_unit = "missing_value_or_unit"
+    missing_boundary = "missing_boundary"
+    missing_error_case = "missing_error_case"
+    missing_reference = "missing_reference"
+    placeholder = "placeholder"
+    compound = "compound"
+    design_detail = "design_detail"
+    untestable = "untestable"
+    unmeasurable = "unmeasurable"
+    inconsistent_naming = "inconsistent_naming"
+    contradiction = "contradiction"
+    embedded_instruction = "embedded_instruction"
+    other = "other"
+
+
+ABSENCE_DEFECTS = {
+    DefectType.missing_condition, DefectType.missing_actor, DefectType.missing_value_or_unit,
+    DefectType.missing_boundary, DefectType.missing_error_case, DefectType.missing_reference,
+}
+
+
+class Impact(Strict):
+    blocks_test_design: bool
+    two_readings_differ_in_behaviour: bool
+    affects_money_or_balance: bool
+    affects_security_or_personal_data: bool
+    contradicts_other_text: bool
+    cosmetic_only: bool
+
+
+class Severity(StrEnum):
+    critical = "critical"
+    major = "major"
+    minor = "minor"
+
+
+class FindingStatus(StrEnum):
+    candidate = "candidate"
+    grounded = "grounded"  # the quote is in the document; not (yet) verified
+    confirmed = "confirmed"
+    unverified = "unverified"
+    refuted = "refuted"
+    rejected = "rejected"  # failed the evidence gate
+
+
+class Finding(Strict):
+    id: str
+    scope: str  # "requirement" | "set"
+    requirement_ids: list[str]
+    criterion_id: str
+    defect_type: DefectType
+    evidence: list[Span]
+    explanation: str
+    consequence: str
+    impact: Impact
+    severity: Severity
+    suggested_rewrite: str | None = None
+    origin: str = "review"
+    status: FindingStatus
+    status_reason: str | None = None
+    cross_place: bool = False  # the evidence lies outside the requirement's own text
+    verify_reasons: list[str] = Field(default_factory=list)  # why step "verify" must look at it
+
+
+class CriterionStatus(StrEnum):
+    violated = "violated"
+    no_violation_found = "no_violation_found"
+    not_assessable = "not_assessable"
+    not_applicable = "not_applicable"
+    unchecked = "unchecked"
+
+
+class CriterionResult(Strict):
+    requirement_id: str
+    criterion_id: str
+    status: CriterionStatus
+    finding_ids: list[str] = Field(default_factory=list)
+    missing_fact: str | None = None
+
+
+class QuestionOption(Strict):
+    answer: str
+    outcome: str
+
+
+class QuestionCandidate(Strict):
+    requirement_id: str
+    role: str
+    text: str
+    quote: str
+    evidence: Span | None = None  # resolved by code; None if the quote is not in the document
+    options: list[QuestionOption]
+
+
+class RequirementReview(Strict):
+    requirement_id: str
+    checked: bool
+    criterion_results: list[CriterionResult]
+    finding_ids: list[str] = Field(default_factory=list)
+    test_sketch: str | None = None
+    no_test_reason: str | None = None
+    question_candidates: list[QuestionCandidate] = Field(default_factory=list)
+
+
+class ReviewResult(Strict):
+    reviews: list[RequirementReview]
+    findings: list[Finding]
+    rejected_findings: int = 0
+    batches: int = 0
+    degraded: list[str] = Field(default_factory=list)

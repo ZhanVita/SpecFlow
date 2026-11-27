@@ -36,3 +36,18 @@ numeric_limit:
   - '(?:не более|не менее|не позднее|не ранее|не чаще|не реже|не выше|не ниже|свыше|менее|более|от|до|в течение|at least|at most|up to|no more than|no less than|within|under|over)\s+\d'
   - '[≤≥<>]\s*\d'
   - '\d[\d\s.,]*\s*(?:%|мс|ms|сек\w*|секунд\w*|seconds?|s\b|мин\w*|minutes?|час\w*|hours?|дн\w*|дня|день|days?|недел\w*|weeks?|месяц\w*|months?|лет|год\w*|years?|раз\w*|times|попыт\w*|attempts?|символ\w*|знак\w*|characters?|байт\w*|bytes?|кб|мб|гб|kb|mb|gb|rps|rpm|tps)'
+
+condition:
+  # Condition and exception markers: a finding that quotes such a clause can
+  # still drop its condition, so it goes to verification (ARCHITECTURE §2).
+  - 'кроме'
+  - 'за исключением'
+  - 'если'
+  - 'только'
+  - 'лишь'
+  - 'при условии'
+  - 'unless'
+  - 'except'
+  - 'only'
+  - 'if'
+  - 'provided that'

@@ -25,6 +25,7 @@ class Capabilities:
     native_schema: bool  # the provider enforces the JSON schema
     reports_usage: bool
     reports_model_version: bool
+    default_concurrency: int = 1  # parallel calls when SPECFLOW_CONCURRENCY is not set
 
 
 @dataclass(frozen=True)

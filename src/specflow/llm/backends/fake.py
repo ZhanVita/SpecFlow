@@ -28,7 +28,8 @@ class FakeBackend:
     def __init__(self, script: dict[str, list[Entry]] | list[Entry] | None = None, *, model: str = "fake-model",
                  native_schema: bool = True):
         self.model = model
-        self.capabilities = Capabilities(native_schema=native_schema, reports_usage=True, reports_model_version=True)
+        self.capabilities = Capabilities(native_schema=native_schema, reports_usage=True, reports_model_version=True,
+                                         default_concurrency=4)
         self.requests: list[tuple[ModelRequest, str]] = []
         self._queues: dict[str, deque[Entry]] = defaultdict(deque)
         if isinstance(script, list):

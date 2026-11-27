@@ -138,6 +138,15 @@ class Scheduler:
             self.config.max_attempts += needed - free
             self.budget_notes.append(f"{stage}: бюджет обращений увеличен до {self.config.max_attempts}")
 
+    def ensure_time(self, calls: int, *, stage: str, seconds_per_call: float = 150.0) -> None:
+        """Extend the run's time limit so a stage's planned calls fit at the
+        configured concurrency. Recorded for the passport, like the budget."""
+        rounds = -(-calls // max(1, self.config.concurrency))
+        needed = rounds * seconds_per_call
+        if self.remaining_s() < needed:
+            self._deadline = self._clock() + needed
+            self.budget_notes.append(f"{stage}: предел времени продлён до {needed:.0f} с")
+
     def remaining_s(self) -> float:
         return self._deadline - self._clock()
 
@@ -202,6 +211,7 @@ class Scheduler:
                     "seconds": seconds,
                     "input_tokens": result.usage.input_tokens,
                     "output_tokens": result.usage.output_tokens,
+                    "cached_tokens": result.usage.cached_tokens,
                     "finish": result.finish.value,
                 }
                 try:

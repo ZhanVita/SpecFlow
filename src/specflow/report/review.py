@@ -9,10 +9,17 @@ from __future__ import annotations
 from collections import Counter
 from datetime import datetime
 
+from specflow.criteria import criteria
 from specflow.models import (
     Block,
     BlockKind,
+    CriterionStatus,
+    DefectType,
     DispositionStatus,
+    Finding,
+    FindingStatus,
+    ReviewResult,
+    Severity,
     RequirementKind,
     RequirementOrigin,
     RunPassport,
@@ -177,26 +184,114 @@ def _passport(p: RunPassport) -> list[str]:
     return out
 
 
-def render_review(doc: SourceDocument, passport: RunPassport, verdict: Verdict, sl: SliceResult | None = None) -> str:
+SEVERITY_RU = {Severity.critical: "Критичный", Severity.major: "Существенный", Severity.minor: "Незначительный"}
+DEFECT_RU = {
+    DefectType.vague_term: "размытая формулировка",
+    DefectType.undefined_term: "неопределённый термин",
+    DefectType.missing_condition: "не задано условие",
+    DefectType.missing_actor: "не указан исполнитель",
+    DefectType.missing_value_or_unit: "нет значения или единицы",
+    DefectType.missing_boundary: "не задана граница",
+    DefectType.missing_error_case: "не описана ошибка или исключение",
+    DefectType.missing_reference: "ссылка на отсутствующее",
+    DefectType.placeholder: "заглушка вместо содержания",
+    DefectType.compound: "несколько требований в одном",
+    DefectType.design_detail: "лишнее проектное решение",
+    DefectType.untestable: "непроверяемо",
+    DefectType.unmeasurable: "неизмеримо",
+    DefectType.inconsistent_naming: "разные названия одного",
+    DefectType.contradiction: "противоречие",
+    DefectType.embedded_instruction: "инструкция внутри документа",
+    DefectType.other: "прочее",
+}
+SEVERITY_ORDER = {Severity.critical: 0, Severity.major: 1, Severity.minor: 2}
+
+
+def _pending(f: Finding) -> bool:
+    return bool(f.verify_reasons) and f.status == FindingStatus.grounded
+
+
+def _finding_lines(f: Finding, by_id: dict[str, Block]) -> list[str]:
+    ev = f.evidence[0]
+    status = ""
+    if _pending(f):
+        status = " _Ещё не проверен поиском контрпримера: " + "; ".join(f.verify_reasons) + "._"
+    lines = [
+        f"- **{f.id} · {SEVERITY_RU[f.severity]} · {criteria().name(f.criterion_id)}** ({DEFECT_RU[f.defect_type]}).{status}",
+        f"  - Цитата: «{cell(clip(ev.text, 400))}» — {place(by_id[ev.block_id])}.",
+        f"  - Что не так: {f.explanation}",
+        f"  - Последствие: {f.consequence}",
+    ]
+    if f.suggested_rewrite:
+        lines.append(f"  - Как исправить: {f.suggested_rewrite}")
+    return lines
+
+
+def _per_requirement(doc: SourceDocument, sl: SliceResult, rv: ReviewResult) -> list[str]:
+    by_id = {b.id: b for b in doc.blocks}
+    findings = {f.id: f for f in rv.findings}
+    reviews = {r.requirement_id: r for r in rv.reviews}
+    out = [
+        "Каждое требование проверено по критериям ISO/IEC/IEEE 29148:2018 §5.2.5, которые можно оценить по тексту: "
+        + ", ".join(c.name for c in criteria().assessable) + ". "
+        "Критерии " + ", ".join(f"«{c.name}»" for c in criteria().needs_context)
+        + " по одному документу не оцениваются: для них нужны цели бизнеса, ограничения проекта и шаблон организации; "
+        "конкретные недостающие факты вынесены в вопросы.",
+        "",
+        "Серьёзность определяет код по фактам о последствиях дефекта, а не модель. Каждая цитата сверена с текстом "
+        "документа дословно.",
+        "",
+    ]
+    for req in sl.requirements:
+        review = reviews.get(req.id)
+        head = f"### {req.id}"
+        if req.source_id:
+            head += f" · {req.source_id}"
+        head += f" · {KIND_RU[req.kind]}"
+        out += [head, "", f"«{clip(req.spans[0].text, 600)}» — {place(by_id[req.spans[0].block_id])}.", ""]
+        if review is None or not review.checked:
+            out += ["**Не проверено**: модель не вернула результат по этому требованию.", ""]
+            continue
+        mine = sorted((findings[i] for i in review.finding_ids), key=lambda f: (SEVERITY_ORDER[f.severity], f.id))
+        if mine:
+            counts = Counter(f.severity for f in mine)
+            parts = [f"{SEVERITY_RU[s].lower()}: {counts[s]}" for s in Severity if counts.get(s)]
+            out += [f"Нарушений: {len(mine)} ({', '.join(parts)}).", ""]
+            for f in mine:
+                out += _finding_lines(f, by_id)
+            out.append("")
+        else:
+            out += ["Нарушений не найдено по оцениваемым критериям.", ""]
+        judged_not = [r for r in review.criterion_results if r.status == CriterionStatus.not_assessable and r.missing_fact]
+        if judged_not:
+            out += ["Не удалось оценить: " + "; ".join(
+                f"{criteria().name(r.criterion_id)} — {r.missing_fact}" for r in judged_not), ""]
+        if review.test_sketch:
+            out += [f"Как проверить: {review.test_sketch}", ""]
+        elif review.no_test_reason:
+            out += [f"Тест написать нельзя: {review.no_test_reason}", ""]
+    return out
+
+
+def _summary(doc: SourceDocument, sl: SliceResult | None, rv: ReviewResult | None) -> list[str]:
     kinds = Counter(b.kind for b in doc.blocks)
     tables = len({b.table_id for b in doc.blocks if b.table_id})
-    out = ["# Отчёт о проверке требований", ""]
-
-    out += [f"## 1. {HEADINGS[0]}", "", *_passport(passport), ""]
-
-    out += [f"## 2. {HEADINGS[1]}", ""]
-    out += _slicing(doc, sl) if sl is not None else [NOT_RUN, ""]
-    out += [f"## 3. {HEADINGS[2]}", "", NOT_RUN, ""]
-    out += [f"## 4. {HEADINGS[3]}", "", NOT_RUN, ""]
-
-    out += [f"## 5. {HEADINGS[4]}", ""]
-    out += [
-        "| Показатель | Значение |",
-        "| :--- | :--- |",
-        f"| Требований выделено | {len(sl.requirements) if sl is not None else 'этап не выполнялся'} |",
-        "| Нарушений найдено | этап не выполнялся |",
-        f"| Блоков текста прочитано | {len(doc.blocks)} |",
-    ]
+    out = ["| Показатель | Значение |", "| :--- | :--- |"]
+    out.append(f"| Требований выделено | {len(sl.requirements) if sl is not None else 'этап не выполнялся'} |")
+    if rv is not None:
+        checked = sum(1 for r in rv.reviews if r.checked)
+        sev = Counter(f.severity for f in rv.findings)
+        with_defects = len({f.requirement_ids[0] for f in rv.findings})
+        out += [
+            f"| Требований проверено | {checked} из {len(rv.reviews)} |",
+            f"| Требований с нарушениями | {with_defects} |",
+            f"| Нарушений найдено | {len(rv.findings)} (критичных {sev[Severity.critical]}, "
+            f"существенных {sev[Severity.major]}, незначительных {sev[Severity.minor]}) |",
+            f"| Отклонено находок без подтверждения в тексте | {rv.rejected_findings} |",
+        ]
+    else:
+        out.append("| Нарушений найдено | этап не выполнялся |")
+    out.append(f"| Блоков текста прочитано | {len(doc.blocks)} |")
     for kind in BlockKind:
         if kinds.get(kind):
             out.append(f"| — {KIND_NAMES[kind]} | {kinds[kind]} |")
@@ -204,7 +299,20 @@ def render_review(doc: SourceDocument, passport: RunPassport, verdict: Verdict, 
     if doc.pages:
         out.append(f"| Страниц | {len(doc.pages)} |")
     out.append("")
-    out += ["**Критичные дефекты.** Не определялись: проверка требований не выполнялась.", ""]
+    if rv is None:
+        out += ["**Критичные дефекты.** Не определялись: проверка требований не выполнялась.", ""]
+    else:
+        critical = [f for f in rv.findings if f.severity == Severity.critical]
+        if critical:
+            out += ["**Критичные дефекты** (непроверяемые, противоречивые, неполные формулировки):", ""]
+            for f in critical:
+                pending = " — ещё не проверен поиском контрпримера" if _pending(f) else ""
+                out.append(
+                    f"- {f.id} ({', '.join(f.requirement_ids)}, {criteria().name(f.criterion_id)}): {f.explanation}{pending}"
+                )
+            out.append("")
+        else:
+            out += ["**Критичных дефектов не найдено.**", ""]
     if doc.unreadable_pages:
         out += [f"**Нечитаемые страницы:** {', '.join(map(str, doc.unreadable_pages))}.", ""]
     if doc.extraction_issues:
@@ -213,7 +321,20 @@ def render_review(doc: SourceDocument, passport: RunPassport, verdict: Verdict, 
             where = f"стр. {issue.page}: " if issue.page else ""
             out.append(f"- {ISSUE_NAMES[issue.kind]} — {where}{issue.message}")
         out.append("")
+    return out
 
+
+def render_review(doc: SourceDocument, passport: RunPassport, verdict: Verdict, sl: SliceResult | None = None,
+                  rv: ReviewResult | None = None) -> str:
+    out = ["# Отчёт о проверке требований", ""]
+    out += [f"## 1. {HEADINGS[0]}", "", *_passport(passport), ""]
+    out += [f"## 2. {HEADINGS[1]}", ""]
+    out += _slicing(doc, sl) if sl is not None else [NOT_RUN, ""]
+    out += [f"## 3. {HEADINGS[2]}", ""]
+    out += _per_requirement(doc, sl, rv) if sl is not None and rv is not None else [NOT_RUN, ""]
+    out += [f"## 4. {HEADINGS[3]}", "", NOT_RUN, ""]
+    out += [f"## 5. {HEADINGS[4]}", ""]
+    out += _summary(doc, sl, rv)
     out += [f"## 6. {HEADINGS[5]}", "", f"**{verdict.decision.value}.**", ""]
     out += [f"- {r}" for r in verdict.reasons]
     out.append("")

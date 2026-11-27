@@ -1,0 +1,124 @@
+# Quality criteria for individual requirements and for the set.
+# Sources: ISO/IEC/IEEE 29148:2018 §5.2.5 (requirement), §5.2.6 (set);
+# IEEE Std 830-1998 §4.3 (set). Checklists are generic: no term, id or value
+# from any document the agent is evaluated on belongs here.
+#
+# assessability:
+#   document      the review model judges it from the text
+#   needs_context it cannot be judged from the document alone; stated once at
+#                 document level and turned into questions only when a review
+#                 names a concrete missing fact
+version: 1
+
+requirement:
+  - id: appropriate
+    name: Уместность
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.5 c)
+    assessability: document
+    meaning: "The statement is written at the level its reader needs and does not prescribe a design or implementation that the need does not call for."
+    checklist:
+      - "Does it fix a technical solution (component, protocol detail, storage layout, UI widget) where only the required behaviour or outcome matters?"
+      - "Is a design choice stated without a reason, constraint or reference that makes it necessary?"
+      - "Is it written at a different level of detail than the requirements around it in a way that hides the actual need?"
+
+  - id: unambiguous
+    name: Однозначность
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.5 d), §5.2.7
+    assessability: document
+    meaning: "The statement has one reading; two competent readers would build and test the same behaviour."
+    checklist:
+      - "Does a word or phrase allow two readings that lead to different behaviour (vague adjectives or adverbs, \"etc.\", \"and/or\", \"as appropriate\", \"if possible\", unbounded \"some\", \"several\", \"fast\")?"
+      - "Is a term, unit, time zone, rounding rule, boundary (inclusive or exclusive) or reference point left undefined where it matters?"
+      - "Is the subject or object unclear (who acts, on what, which instance)?"
+      - "Do the condition and the consequence clearly attach to each other, including when there are several conditions?"
+      - "Is the same thing named differently here and elsewhere in the document, or different things named the same?"
+
+  - id: complete
+    name: Полнота
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.5 e)
+    assessability: document
+    meaning: "The statement contains everything needed to build and test it: conditions, actors, values, units, limits and the behaviour in the cases that are not the main one."
+    checklist:
+      - "Is a placeholder, \"TBD\", empty value or missing value present?"
+      - "Is the behaviour defined for errors, invalid input, boundaries, repeats, cancellation and missing data where the statement implies them?"
+      - "Is a value given without its unit, range or format, or a range without its endpoints?"
+      - "Does it refer to another document, list or rule that is not given or not identified precisely?"
+      - "Is the state before and after (what changes, what is stored, what the user sees) stated when it matters?"
+
+  - id: singular
+    name: Единичность
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.5 f)
+    assessability: document
+    meaning: "The statement states one capability, characteristic, constraint or quality factor."
+    checklist:
+      - "Does it join several independently testable obligations (with \"and\", commas, several sentences) that could pass or fail separately?"
+      - "Does it mix a functional rule with a quality limit or a data definition in one statement?"
+
+  - id: verifiable
+    name: Проверяемость
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.5 h)
+    assessability: document
+    meaning: "There is a finite, objective way to show the system meets it: an observable result, a measurable quantity and the point at which it is measured."
+    checklist:
+      - "Can a tester write a test with a clear pass or fail from this text alone? If not, what is missing?"
+      - "Is a quantity measurable as stated (what is measured, from which event to which event, under what load or conditions)?"
+      - "Is the expected result observable by a tester (a value, a message, a state, a record), not an internal intention?"
+      - "Is a negative or universal claim (\"never\", \"always\", \"all\") stated in a way that cannot be tested exhaustively without bounds?"
+
+  - id: necessary
+    name: Необходимость
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.5 a)
+    assessability: needs_context
+    meaning: "Removing it would leave a need unmet; it traces to a stakeholder need or higher-level requirement."
+
+  - id: feasible
+    name: Выполнимость
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.5 g)
+    assessability: needs_context
+    meaning: "It can be met within the system's constraints (cost, schedule, technology, regulation) with acceptable risk."
+
+  - id: correct
+    name: Корректность
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.5 i)
+    assessability: needs_context
+    meaning: "It accurately represents the need it comes from."
+
+  - id: conforming
+    name: Соответствие шаблону
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.5 j)
+    assessability: needs_context
+    meaning: "It follows the organisation's approved template and style for requirements; without that template it cannot be judged, and models over-flag it."
+
+set:
+  - id: set_complete
+    name: Полнота набора
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.6 a)
+    assessability: document
+  - id: set_consistent
+    name: Непротиворечивость
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.6 b)
+    assessability: document
+  - id: set_feasible
+    name: Выполнимость набора
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.6 c)
+    assessability: needs_context
+  - id: set_comprehensible
+    name: Понятность
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.6 d)
+    assessability: document
+  - id: set_validatable
+    name: Возможность валидации
+    standard: ISO/IEC/IEEE 29148:2018 §5.2.6 e)
+    assessability: document
+  - id: traceable
+    name: Трассируемость
+    standard: IEEE Std 830-1998 §4.3.8
+    assessability: document
+  - id: modifiable
+    name: Модифицируемость
+    standard: IEEE Std 830-1998 §4.3.7
+    assessability: document
+  - id: ranked
+    name: Ранжирование по важности
+    standard: IEEE Std 830-1998 §4.3.5
+    assessability: document

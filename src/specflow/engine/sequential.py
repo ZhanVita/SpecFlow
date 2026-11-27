@@ -24,6 +24,7 @@ from specflow.llm.select import BackendChoice, build, choose, fallback_chain
 from specflow.llm.structured import FatalModelError
 from specflow.models import (
     Diagnostic,
+    ReviewResult,
     RunPassport,
     SliceResult,
     SourceDocument,
@@ -31,7 +32,10 @@ from specflow.models import (
     Verdict,
     VerdictDecision,
 )
+from specflow.criteria import criteria
+from specflow.stages.review import run_review
 from specflow.stages.slice import markers, run_slice
+from specflow.stages.verdict import Coverage, decide, unchecked
 from specflow.prompts import bundle_sha256
 from specflow.report.render import PassportFacts, render_diagnostic, write_atomic
 from specflow.report.review import render_review
@@ -86,7 +90,7 @@ def _context(doc: SourceDocument, settings: Settings, started: datetime, backend
     config = SchedulerConfig(
         max_attempts=settings.max_calls,
         time_limit_s=settings.time_limit_s,
-        concurrency=settings.concurrency,
+        concurrency=settings.concurrency or backend.capabilities.default_concurrency,
         requests_per_minute=settings.requests_per_minute,
     )
     scheduler = Scheduler(backend, config, journal, cache, fallbacks)
@@ -94,7 +98,7 @@ def _context(doc: SourceDocument, settings: Settings, started: datetime, backend
 
 
 def _passport(doc: SourceDocument, ctx: RunContext, started: datetime, exit_code: int,
-              degraded: list[str]) -> RunPassport:
+              degraded: list[str], rejected_findings: int = 0) -> RunPassport:
     totals = ctx.journal.totals
     return RunPassport(
         run_id=ctx.run_id,
@@ -109,11 +113,12 @@ def _passport(doc: SourceDocument, ctx: RunContext, started: datetime, exit_code
         unavailable_models=list(ctx.scheduler.unavailable),
         served_by=[StageCall(stage=s, models=sorted(m)) for s, m in sorted(totals.models.items())],
         prompt_bundle_sha256=bundle_sha256(),
-        criteria_version=f"markers v{markers().version}",
+        criteria_version=f"criteria v{criteria().version}, markers v{markers().version}",
         attempts=totals.attempts,
         cache_hits=totals.cache_hits,
         input_tokens=totals.input_tokens,
         output_tokens=totals.output_tokens,
+        rejected_findings=rejected_findings,
         degraded_stages=degraded,
         exit_code=exit_code,
     )
@@ -124,6 +129,7 @@ class RunState:
     """Everything the stages produced; the sequential engine's state."""
 
     slice: SliceResult | None = None
+    review: ReviewResult | None = None
     verdict: Verdict | None = None
     degraded: list[str] = field(default_factory=list)
 
@@ -132,10 +138,16 @@ async def _review(doc: SourceDocument, ctx: RunContext) -> RunState:
     state = RunState()
     state.slice = await run_slice(doc, ctx.scheduler)
     state.degraded += state.slice.degraded
-    reasons = ["Требования не проверены: этап проверки требований в этой версии агента ещё не подключён."]
-    if state.slice.degraded:
-        reasons.append("Нарезка выполнена не полностью: " + "; ".join(state.slice.degraded))
-    state.verdict = Verdict(decision=VerdictDecision.insufficient, reasons=reasons)
+    state.review = await run_review(doc, state.slice.requirements, ctx.scheduler)
+    state.degraded += state.review.degraded
+    coverage = Coverage(
+        requirements=len(state.slice.requirements),
+        unchecked_requirements=unchecked(state.review.reviews),
+        set_review_done=False,
+        unreadable_pages=doc.unreadable_pages,
+        degraded_stages=state.degraded,
+    )
+    state.verdict = decide(state.review.findings, coverage)
     return state
 
 
@@ -176,12 +188,14 @@ def run(input_path: Path, output_path: Path, settings: Settings, backend: Backen
         return RunOutcome(EXIT_CONFIG, None, config_error=f"{exc.stage}: {exc.detail}")
     assert state.verdict is not None
     exit_code = EXIT_INCOMPLETE if state.verdict.decision == VerdictDecision.insufficient else EXIT_OK
-    passport = _passport(result, ctx, started, exit_code, state.degraded + ctx.scheduler.budget_notes)
-    write_atomic(output_path, render_review(result, passport, state.verdict, state.slice))
+    rejected = state.review.rejected_findings if state.review else 0
+    passport = _passport(result, ctx, started, exit_code, state.degraded + ctx.scheduler.budget_notes, rejected)
+    write_atomic(output_path, render_review(result, passport, state.verdict, state.slice, state.review))
     report_json = {
         "passport": passport.model_dump(mode="json"),
         "verdict": state.verdict.model_dump(mode="json"),
         "slice": state.slice.model_dump(mode="json") if state.slice else None,
+        "review": state.review.model_dump(mode="json") if state.review else None,
         "document": {"blocks": len(result.blocks), "pages": len(result.pages)},
     }
     write_atomic(json_path(output_path), json.dumps(report_json, ensure_ascii=False, indent=2))

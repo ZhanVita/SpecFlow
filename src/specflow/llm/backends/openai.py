@@ -49,7 +49,9 @@ class OpenAIBackend:
     def __init__(self, api_key: str, model: str | None = None, base_url: str | None = None, http_client: Any = None):
         self.model = model or DEFAULT_MODEL
         self._key = api_key
-        self.capabilities = Capabilities(native_schema=True, reports_usage=True, reports_model_version=True)
+        self.capabilities = Capabilities(
+            native_schema=True, reports_usage=True, reports_model_version=True, default_concurrency=4
+        )
         self._client = openai.AsyncOpenAI(
             api_key=api_key,
             base_url=base_url or None,
