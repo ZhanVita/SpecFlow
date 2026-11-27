@@ -17,6 +17,7 @@ from typing import Any
 from pydantic import BaseModel
 
 KEEP = {"type", "properties", "required", "additionalProperties", "items", "anyOf", "enum", "description"}
+UNPORTABLE = {"oneOf", "prefixItems", "patternProperties", "not", "if", "then", "else", "dependentSchemas"}
 
 
 class SchemaError(ValueError):
@@ -43,6 +44,14 @@ def _clean(node: Any, defs: dict[str, Any], stack: tuple[str, ...]) -> Any:
         return _clean(merged, defs, stack)
     if "const" in node:
         node = {**node, "enum": [node["const"]]}
+    bad = UNPORTABLE & node.keys()
+    if bad:
+        raise SchemaError(f"schema uses {sorted(bad)}, which not every provider accepts")
+    extra = node.get("additionalProperties")
+    if extra not in (None, False):
+        raise SchemaError("open objects (dict fields) are not portable; give the object named fields")
+    if "allOf" in node:
+        raise SchemaError("allOf with several parts is not portable")
 
     out: dict[str, Any] = {}
     for key, value in node.items():

@@ -11,17 +11,19 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Generic, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from specflow.llm.port import BackendError, BadRequest, Finish, ModelRequest, ModelResult
+from specflow.llm.port import FATAL, BackendError, BadRequest, Finish, ModelRequest, ModelResult
 from specflow.llm.scheduler import BudgetExhausted, OutputRejected, Scheduler, TimeLimitReached
 from specflow.llm.schema import model_schema
 
 T = TypeVar("T", bound=BaseModel)
+
+MAX_OUTPUT_CAP = 64000
 
 FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.S)
 
@@ -41,6 +43,10 @@ class StageError(Exception):
         self.failure = failure
         self.detail = detail
         self.cause = cause
+
+
+class FatalModelError(StageError):
+    """The key, quota or model makes every further call pointless: stop the run (exit 3)."""
 
 
 @dataclass
@@ -99,11 +105,11 @@ async def structured(
     system: str,
     prompt: str,
     output: type[T],
-    max_output_tokens: int = 8000,
-    timeout_s: float = 180.0,
+    max_output_tokens: int = 16000,
+    timeout_s: float = 600.0,
 ) -> StructuredResult[T]:
     schema = model_schema(output)
-    native = scheduler.backend.capabilities.native_schema
+    native = not scheduler.prompted_json
     notes: list[str] = []
 
     def request(text: str, native_schema: bool) -> ModelRequest:
@@ -128,6 +134,7 @@ async def structured(
             if not (exc.schema_rejected and native):
                 raise
             native = False
+            scheduler.prompted_json = True  # later calls skip the doomed native attempt
             notes.append(f"провайдер отклонил схему ответа; использован JSON по инструкции ({exc.detail[:120]})")
             return await scheduler.call(request(prompt, native), parse)
 
@@ -138,6 +145,16 @@ async def structured(
         except OutputRejected as first:
             if first.reason == "refusal":
                 raise StageError(stage, StageFailure.refused, first.detail) from None
+            if first.reason == "truncated":
+                if max_output_tokens >= MAX_OUTPUT_CAP:
+                    raise StageError(stage, StageFailure.invalid_output, first.detail) from None
+                bigger = replace(request(prompt, native), max_output_tokens=min(MAX_OUTPUT_CAP, max_output_tokens * 2))
+                notes.append(f"ответ не уместился в {max_output_tokens} токенов; повтор с лимитом {bigger.max_output_tokens}")
+                try:
+                    served = await scheduler.call(bigger, parse)
+                except OutputRejected as second:
+                    raise StageError(stage, StageFailure.invalid_output, second.detail) from None
+                return StructuredResult(served.value, served.model, served.cached, notes=notes)
             repair = (
                 prompt
                 + "\n\nПредыдущий ответ не прошёл проверку схемы. Ошибки:\n"
@@ -156,5 +173,7 @@ async def structured(
         raise StageError(stage, StageFailure.budget, str(exc), exc) from None
     except TimeLimitReached as exc:
         raise StageError(stage, StageFailure.time_limit, str(exc), exc) from None
+    except FATAL as exc:
+        raise FatalModelError(stage, StageFailure.backend, f"{type(exc).__name__}: {exc.detail}", exc) from None
     except BackendError as exc:
         raise StageError(stage, StageFailure.backend, f"{type(exc).__name__}: {exc.detail}", exc) from None

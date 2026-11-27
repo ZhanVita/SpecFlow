@@ -21,6 +21,7 @@ from specflow.llm.journal import Journal
 from specflow.llm.port import Backend
 from specflow.llm.scheduler import Scheduler, SchedulerConfig
 from specflow.llm.select import BackendChoice, build, choose, fallback_chain
+from specflow.llm.structured import FatalModelError
 from specflow.models import Diagnostic, RunPassport, SourceDocument, StageCall, Verdict, VerdictDecision
 from specflow.prompts import bundle_sha256
 from specflow.report.render import PassportFacts, render_diagnostic, write_atomic
@@ -151,7 +152,10 @@ def run(input_path: Path, output_path: Path, settings: Settings, backend: Backen
         finally:
             await ctx.backend.aclose()
 
-    verdict, degraded = asyncio.run(go())
+    try:
+        verdict, degraded = asyncio.run(go())
+    except FatalModelError as exc:
+        return RunOutcome(EXIT_CONFIG, None, config_error=f"{exc.stage}: {exc.detail}")
     exit_code = EXIT_INCOMPLETE if verdict.decision == VerdictDecision.insufficient else EXIT_OK
     passport = _passport(result, ctx, started, exit_code, degraded)
     write_atomic(output_path, render_review(result, passport, verdict))

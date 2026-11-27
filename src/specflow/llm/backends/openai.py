@@ -1,6 +1,7 @@
 """OpenAI adapter: the Responses API with a strict JSON schema.
 
-Also reaches OpenAI-compatible services through OPENAI_BASE_URL. The schema
+Also reaches other services that implement the Responses API through
+OPENAI_BASE_URL. The schema
 is sent as `text.format` and the raw text is returned; validation is done by
 the structured helper for every provider alike, so `responses.parse` is not
 used. SDK retries are off: the scheduler owns attempts.
@@ -132,6 +133,9 @@ def _result(response: Any, limits: dict[str, str]) -> ModelResult:
     refusal: str | None = None
     for item in response.output or []:
         if getattr(item, "type", None) != "message":
+            continue
+        # Only the final answer is parsed; commentary messages carry other text.
+        if getattr(item, "phase", None) not in (None, "final_answer"):
             continue
         for part in item.content or []:
             kind = getattr(part, "type", None)

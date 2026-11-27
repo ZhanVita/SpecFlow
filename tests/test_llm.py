@@ -191,3 +191,81 @@ def test_only_the_adapter_imports_its_sdk():
             if owner is None or rel != f"llm/backends/{owner}.py":
                 offenders.append(f"{rel}: {module}")
     assert offenders == []
+
+
+# --- hardening --------------------------------------------------------------
+
+def test_unknown_adapter_exception_becomes_a_stage_error():
+    def boom(request):
+        raise RuntimeError("socket closed unexpectedly")
+
+    with pytest.raises(StageError) as info:
+        ask(scheduler_for(FakeBackend([boom])))
+    assert info.value.failure == StageFailure.backend
+    assert "RuntimeError" in info.value.detail
+
+
+def test_schema_rejection_is_sticky_for_the_run():
+    backend = FakeBackend([BadRequest("bad schema", schema_rejected=True, status=400), ok(GOOD), ok(GOOD)])
+    sched = scheduler_for(backend)
+    ask(sched)
+    ask(sched)
+    assert [r.native_schema for r, _ in backend.requests] == [True, False, False]
+
+
+def test_truncated_answer_retries_once_with_a_larger_cap():
+    from specflow.llm.port import Finish, ModelResult
+
+    backend = FakeBackend([ModelResult('{"leaves": [', Finish.length, "m"), ok(GOOD)])
+    result = ask(scheduler_for(backend))
+    assert result.value.leaves and not result.repaired
+    caps = [r.max_output_tokens for r, _ in backend.requests]
+    assert caps[1] == caps[0] * 2
+
+
+def test_fatal_errors_are_marked_fatal():
+    from specflow.llm.port import AuthFailed, QuotaExhausted
+    from specflow.llm.structured import FatalModelError
+
+    for error in (AuthFailed("bad key", status=401), QuotaExhausted("no credit", status=429)):
+        with pytest.raises(FatalModelError):
+            ask(scheduler_for(FakeBackend([error])))
+
+
+def test_concurrent_calls_share_one_model_switch():
+    from specflow.llm.port import ModelUnavailable
+
+    class OldModelGone(FakeBackend):
+        async def complete(self, request, *, model=None):
+            used = model or self.model
+            self.requests.append((request, used))
+            await asyncio.sleep(0)  # let the other call start on the old model too
+            if used == "old":
+                raise ModelUnavailable("gone", status=404)
+            return ok(GOOD, model=used)
+
+    backend = OldModelGone(model="old")
+
+    async def both():
+        sched = Scheduler(backend, SchedulerConfig(concurrency=2, reserved={}), Journal(None), CallCache(None),
+                          fallbacks=("new",))
+        results = await asyncio.gather(
+            structured(sched, stage="review", system="s", prompt="p1", output=Root),
+            structured(sched, stage="review", system="s", prompt="p2", output=Root),
+        )
+        return results, sched
+
+    (first, second), sched = asyncio.run(both())
+    assert first.model == second.model == "new"
+    assert sched.unavailable == ["old"]  # one switch, not two
+    assert [m for _, m in backend.requests].count("old") == 2
+
+
+def test_unportable_schema_is_refused():
+    from specflow.llm.schema import SchemaError
+
+    class Open(BaseModel):
+        tags: dict[str, str]
+
+    with pytest.raises(SchemaError):
+        model_schema(Open)

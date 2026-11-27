@@ -349,3 +349,27 @@ def test_anthropic_models_with_refusal_fallback_use_the_beta_route():
     assert "server-side-fallback-2026-07-01" in beta
     assert body["fallbacks"] == "default"
     assert "temperature" not in body
+
+
+def test_openai_commentary_messages_are_not_parsed():
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(openai_success(GOOD).content)
+        commentary = copy.deepcopy(next(i for i in body["output"] if i["type"] == "message"))
+        commentary["phase"] = "commentary"
+        commentary["content"][0]["text"] = "Сейчас проверю документ."
+        body["output"].insert(0, commentary)
+        return httpx2.Response(200, json=body)
+
+    from specflow.llm.select import PROVIDERS, BackendChoice, build
+
+    backend = build(BackendChoice(PROVIDERS["openai"], "test-key-123456", "m", ()),
+                    http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler)))
+    scheduler = Scheduler(backend, SchedulerConfig(reserved={}), Journal(None), CallCache(None))
+
+    async def go():
+        try:
+            return await structured(scheduler, stage="review", system="s", prompt="p", output=Answer)
+        finally:
+            await backend.aclose()
+
+    assert run(go()).value == Answer.model_validate(GOOD)

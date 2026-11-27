@@ -34,8 +34,8 @@ class ModelRequest:
     prompt: str
     schema_name: str
     json_schema: dict[str, Any]  # portable strict schema, see llm/schema.py
-    max_output_tokens: int = 8000
-    timeout_s: float = 180.0
+    max_output_tokens: int = 16000  # includes reasoning tokens on providers that count them
+    timeout_s: float = 600.0
     native_schema: bool = True  # False: the schema travels in the prompt only
 
 
@@ -102,6 +102,13 @@ class BadRequest(BackendError):
     def __init__(self, detail: str, *, schema_rejected: bool = False, **kw):
         super().__init__(detail, **kw)
         self.schema_rejected = schema_rejected
+
+
+class UnexpectedBackendError(BackendError):
+    """An exception the adapter did not map; converted so it cannot escape as a traceback."""
+
+
+FATAL = (AuthFailed, QuotaExhausted, ModelUnavailable)
 
 
 class Backend(Protocol):

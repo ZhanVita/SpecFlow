@@ -29,7 +29,9 @@ from specflow.llm.port import (
     ModelResult,
     ModelUnavailable,
     RateLimited,
+    UnexpectedBackendError,
 )
+from specflow.llm.redact import redact
 
 T = TypeVar("T")
 
@@ -92,6 +94,7 @@ class Scheduler:
         self.model = backend.model
         self.fallbacks = [m for m in fallbacks if m != backend.model]
         self.unavailable: list[str] = []
+        self.prompted_json = not backend.capabilities.native_schema  # sticky once a provider rejects a schema
         self._clock = clock
         self._sleep = sleep
         self._rng = rng or random.Random(0)
@@ -149,16 +152,9 @@ class Scheduler:
             "schema": request.schema_name,
             "native_schema": request.native_schema,
         }
-        key = cache_key(self.backend.name, self.model, request)
-        cached = self.cache.get(key)
-        if cached is not None:
-            try:
-                value = parse(cached)
-            except OutputRejected:
-                self.cache.drop(key)
-            else:
-                self.journal.attempt(**base, model=self.model, served_model=cached.model, outcome="cache_hit")
-                return Served(value, cached, cached.model or self.model, cached=True)
+        hit = self._from_cache(request, parse, base)
+        if hit is not None:
+            return hit
 
         retry = 0
         while True:
@@ -177,6 +173,8 @@ class Scheduler:
                 error: BackendError = _Timeout(f"no answer within {request.timeout_s:.0f} s")
             except BackendError as exc:
                 error = exc
+            except Exception as exc:  # an adapter missed a mapping; never let it escape as a traceback
+                error = UnexpectedBackendError(redact(f"{type(exc).__name__}: {exc}", self.journal.secrets)[:500])
             else:
                 seconds = round(self._clock() - started, 2)
                 meta = {
@@ -211,9 +209,14 @@ class Scheduler:
                 error=error.detail[:300],
             )
             if isinstance(error, ModelUnavailable):
+                if model != self.model:
+                    continue  # another call already switched models; retry on the new one
                 self.unavailable.append(model)
                 if self.fallbacks:
                     self.model = self.fallbacks.pop(0)
+                    hit = self._from_cache(request, parse, base)
+                    if hit is not None:
+                        return hit
                     continue
                 raise error
             if not error.retryable or retry >= self.config.retries_per_call:
@@ -224,6 +227,20 @@ class Scheduler:
                 raise error
             retry += 1
             await self._sleep(delay)
+
+
+    def _from_cache(self, request: ModelRequest, parse: Callable[[ModelResult], T], base: dict) -> Served[T] | None:
+        key = cache_key(self.backend.name, self.model, request)
+        cached = self.cache.get(key)
+        if cached is None:
+            return None
+        try:
+            value = parse(cached)
+        except OutputRejected:
+            self.cache.drop(key)
+            return None
+        self.journal.attempt(**base, model=self.model, served_model=cached.model, outcome="cache_hit")
+        return Served(value, cached, cached.model or self.model, cached=True)
 
 
 class _Timeout(BackendError):
