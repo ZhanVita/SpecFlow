@@ -24,7 +24,6 @@ from specflow.llm.select import BackendChoice, build, choose, fallback_chain
 from specflow.llm.structured import FatalModelError
 from specflow.models import (
     Diagnostic,
-    DispositionStatus,
     RunPassport,
     SliceResult,
     SourceDocument,
@@ -136,9 +135,6 @@ async def _review(doc: SourceDocument, ctx: RunContext) -> RunState:
     reasons = ["Требования не проверены: этап проверки требований в этой версии агента ещё не подключён."]
     if state.slice.degraded:
         reasons.append("Нарезка выполнена не полностью: " + "; ".join(state.slice.degraded))
-    uncertain = sum(1 for d in state.slice.dispositions if d.status == DispositionStatus.uncertain)
-    if uncertain:
-        reasons.append(f"Блоков с неясным статусом: {uncertain}; их нужно разобрать вручную.")
     state.verdict = Verdict(decision=VerdictDecision.insufficient, reasons=reasons)
     return state
 

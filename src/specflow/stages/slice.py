@@ -32,7 +32,7 @@ from importlib import resources
 import yaml
 from pydantic import BaseModel, ConfigDict
 
-from specflow.evidence import contains, relocate, resolve, whole
+from specflow.evidence import norm, relocate, resolve, whole
 from specflow.llm.scheduler import Scheduler
 from specflow.llm.structured import FatalModelError, StageError, structured
 from specflow.models import (
@@ -125,7 +125,11 @@ def markers() -> Markers:
 # --- windows and prompt ----------------------------------------------------------
 
 def sendable(block: Block) -> bool:
-    return block.kind != BlockKind.heading and bool(block.text.strip())
+    """Blocks the model classifies. A heading goes too when it carries normative
+    markers: in a PDF a heading is a font-size guess and may be a sentence."""
+    if not block.text.strip():
+        return False
+    return block.kind != BlockKind.heading or bool(markers().found(block.text, block.kind))
 
 
 def plan_windows(doc: SourceDocument, max_chars: int | None = None) -> list[list[Block]]:
@@ -167,7 +171,7 @@ def _safe(text: str) -> str:
 def render_blocks(blocks: list[Block], ids: set[str]) -> str:
     lines: list[str] = []
     for block in blocks:
-        if block.kind == BlockKind.heading:
+        if block.kind == BlockKind.heading and block.id not in ids:
             lines.append(f"{'#' * min(block.level or 1, 6)} {_safe(block.text)}")
             continue
         if block.id not in ids:
@@ -225,12 +229,43 @@ class Gated:
 
 
 def _verified_source_id(block: Block, source_id: str | None) -> str | None:
+    """The document's own id, if it occurs as a whole token in the block or a
+    section heading. A bare number ("3") is too weak to count as an id."""
     if not source_id or not source_id.strip():
         return None
-    sid = source_id.strip()
-    if contains(block.text, sid) or any(contains(h, sid) for h in block.section_path):
+    sid = source_id.strip().rstrip(".")
+    if not re.search(r"[^\W\d_]", sid) and sid.count(".") < 1:
+        return None
+    pattern = re.compile(r"(?<![\w.-])" + re.escape(norm(sid)) + r"(?![\w-])")
+    if pattern.search(norm(block.text)) or any(pattern.search(norm(h)) for h in block.section_path):
         return sid
     return None
+
+
+def _letters_left(block: Block, spans: list[Span], ids: list[str]) -> int:
+    """Letters in the block that no span covers (ids and, in a table row, the
+    label cell excluded): what a split would lose."""
+    covered = [False] * len(block.text)
+    for span in spans:
+        for i in range(span.start, min(span.end, len(block.text))):
+            covered[i] = True
+    if block.kind == BlockKind.table_row and block.cells:
+        for i in range(min(len(block.cells[0]), len(block.text))):
+            covered[i] = True
+    rest = "".join(ch for ch, c in zip(block.text, covered) if not c)
+    for sid in ids:
+        rest = rest.replace(sid, "")
+    return len(re.sub(r"[\W\d_]+", "", rest))
+
+
+def _is_whole(block: Block, span: Span) -> bool:
+    full = whole(block)
+    return full is not None and span.start <= full.start and span.end >= full.end
+
+
+def _join(summaries: list[str]) -> str:
+    parts = [x.strip().rstrip(".;") for x in dict.fromkeys(summaries) if x.strip()]
+    return "; ".join(parts)[:300]
 
 
 def _fallback_summary(block: Block) -> str:
@@ -256,9 +291,14 @@ def gate(doc: SourceDocument, ids: list[str], answers: list[SliceAnswer]) -> Gat
     for answer in answers:
         for st in answer.requirements:
             block = by_id.get(st.block_id)
-            if block is None or (block.id not in wanted and st.quote is None):
-                out.rejected.append(RejectedQuote(block_id=st.block_id, quote=st.quote or "", reason="неизвестный блок"))
-                continue
+            if block is None or block.id not in wanted:
+                moved = relocate(doc, st.quote) if st.quote else None
+                if moved is None or moved.block_id not in wanted:
+                    reason = "неизвестный блок" if block is None else "блок вне этого окна"
+                    out.rejected.append(RejectedQuote(block_id=st.block_id, quote=st.quote or "", reason=reason))
+                    continue
+                block = by_id[moved.block_id]
+                out.relocated += 1
             span: Span | None
             if st.quote is None:
                 span = whole(block)
@@ -301,10 +341,13 @@ def gate(doc: SourceDocument, ids: list[str], answers: list[SliceAnswer]) -> Gat
                         None,
                         RequirementOrigin.coverage,
                         sids.pop() if len(sids) == 1 else None,
-                        "; ".join(dict.fromkeys(summaries))[:300] or _fallback_summary(block),
+                        _join(summaries) or _fallback_summary(block),
                         statements[0].kind if statements else RequirementKind.other,
                     )
                 ]
+
+        elif drafts:
+            drafts = _settle(block, drafts)
 
         if drafts:
             reason = decision.reason if decision else "модель выделила в блоке требование"
@@ -352,6 +395,27 @@ def gate(doc: SourceDocument, ids: list[str], answers: list[SliceAnswer]) -> Gat
                 block_id=block_id, status=DispositionStatus(decision.status.value), reason=decision.reason,
             )
     return out
+
+
+def _settle(block: Block, drafts: list[Draft]) -> list[Draft]:
+    """Keep the parts only if together they cover the block's statements;
+    otherwise one whole-block requirement, so nothing in the block is lost."""
+    whole_drafts = [d for d in drafts if _is_whole(block, d.span)]
+    parts = [d for d in drafts if not _is_whole(block, d.span)]
+    if not parts:
+        return whole_drafts[:1]
+    ids = [d.source_id for d in parts if d.source_id]
+    if _letters_left(block, [d.span for d in parts], ids) <= 3:
+        return parts
+    if whole_drafts:
+        return whole_drafts[:1]
+    span = whole(block)
+    if span is None:
+        return parts
+    sids = set(ids)
+    summaries = [d.summary for d in parts if d.summary]
+    return [Draft(block, span, None, RequirementOrigin.coverage, sids.pop() if len(sids) == 1 else None,
+                  _join(summaries) or _fallback_summary(block), parts[0].kind)]
 
 
 def code_disposition(block: Block) -> Disposition:
