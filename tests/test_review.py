@@ -89,7 +89,7 @@ def test_grounded_local_finding_and_criterion_statuses():
         review("R-002", [finding("a reasonable time", two_readings_differ_in_behaviour=True)],
                cannot=[{"criterion": "verifiable", "missing_fact": "срок хранения"}], na=["appropriate"]),
     )])
-    assert not g.missing and g.rejected == 0
+    assert not g.missing and not g.rejected
     (d,) = g.drafts
     assert d.span.text == "a reasonable time" and not d.cross_place and d.severity == Severity.major
     statuses = {r.criterion_id: r.status for r in g.reviews["R-002"].criterion_results}
@@ -102,7 +102,7 @@ def test_grounded_local_finding_and_criterion_statuses():
 
 def test_quote_not_in_document_is_rejected_and_does_not_make_a_violation():
     g = gate(DOCUMENT, REQS[:1], [answer(review("R-001", [finding("orders may be deleted at will")]))])
-    assert g.rejected == 1 and not g.drafts
+    assert len(g.rejected) == 1 and not g.drafts and g.rejected[0].requirement_id == "R-001"
     statuses = {r.criterion_id: r.status for r in g.reviews["R-001"].criterion_results}
     assert statuses["unambiguous"] == CriterionStatus.no_violation_found
 
@@ -113,7 +113,16 @@ def test_quote_from_elsewhere_is_cross_place_and_goes_to_verification():
     (d,) = g.drafts
     assert d.cross_place and "ссылается на другое место документа" in d.reasons
     assert "утверждает, что чего-то нет" in d.reasons
-    assert "в формулировке есть условие или исключение" in d.reasons  # "only if" in the requirement
+    assert "в формулировке есть условие или исключение" not in d.reasons  # the cited sentence has none
+
+
+def test_condition_marker_in_the_cited_clause_sends_a_local_finding_to_verification():
+    g = gate(DOCUMENT, REQS[:1], [answer(review("R-001", [finding("only if it has not been shipped")]))])
+    assert g.drafts[0].reasons == ["в формулировке есть условие или исключение"]
+
+
+def test_undecided_blocks_keep_the_verdict_insufficient():
+    assert decide([], full(undecided_blocks=["b0004"])).decision == VerdictDecision.insufficient
 
 
 def test_missing_requirements_are_reported_for_repair():
@@ -252,3 +261,54 @@ def test_fatal_error_is_raised_after_all_batches_settle():
     with pytest.raises(FatalModelError):
         asyncio.run(run_review(many_doc, reqs(many_doc), scheduler(backend)))
     assert len(backend.requests) == 3  # the other batches still ran to the end
+
+
+def test_section_three_escapes_text_and_lists_rejected_findings(tmp_path):
+    from specflow.config import Settings
+    from specflow.engine.sequential import run
+
+    src = tmp_path / "api.md"
+    src.write_text("# API\n\n- The call GET /items/<id> returns the item within a reasonable time.\n", encoding="utf-8")
+    slice_answer = ok({"dispositions": [{"block_id": "b0002", "status": "normative", "reason": "r"}],
+                       "requirements": [{"block_id": "b0002", "quote": None, "source_id": None, "kind": "interface",
+                                         "summary": "s"}]})
+    review_answer = ok({"reviews": [review("R-001", [
+        finding("a reasonable time", two_readings_differ_in_behaviour=True),
+        finding("returns <b>bold</b> data", criterion="complete"),
+    ])]})
+    backend = FakeBackend({"slice": [slice_answer], "review": [review_answer]})
+    run(src, tmp_path / "r.md", Settings(run_dir=tmp_path / "runs", env={}), backend=backend)
+    text = (tmp_path / "r.md").read_text(encoding="utf-8")
+    assert "/items/&lt;id&gt;" in text and "<id>" not in text
+    assert "F-001 · Существенный · Однозначность" in text
+    assert "Отклонено находок без подтверждения в тексте: 1" in text and "&lt;b&gt;bold&lt;/b&gt;" in text
+
+
+def test_long_document_with_one_title_sends_only_the_batch_sections():
+    from specflow.stages import review as module
+
+    parts = ["# Title"]
+    for n in range(1, 4):
+        parts.append(f"## Part {n}")
+        parts += [f"- Part {n} rule {i}: " + "word " * 40 for i in range(30)]
+    doc = make_doc("\n\n".join(parts) + "\n")
+    batch = [r for r in reqs(doc) if r.section_path == ["Title", "Part 2"]][:3]
+    original = module.FULL_CONTEXT_CHARS
+    module.FULL_CONTEXT_CHARS = 12000
+    try:
+        picked = module.context_blocks(doc, batch)
+    finally:
+        module.FULL_CONTEXT_CHARS = original
+    texts = " ".join(b.text for b in picked)
+    assert "Part 2 rule" in texts and "Part 1 rule" not in texts and "Part 3 rule" not in texts
+
+
+def test_quote_framed_with_rendering_marks_is_grounded_but_altered_text_is_not():
+    doc = make_doc("| Field | Rule |\n| - | - |\n| size | at most 10 MB |\n")
+    row = [b for b in doc.blocks if b.row == 1][0]
+    req = Requirement(id="R-001", kind=RequirementKind.data, spans=[whole(row)], summary="s")
+    from specflow.stages.review import ground
+
+    assert ground(doc, req, "| size | at most 10 MB |").span.text == "size | at most 10 MB"
+    assert ground(doc, req, "- at most 10 MB").span.text == "at most 10 MB"
+    assert ground(doc, req, "| size | at most 20 MB |").span is None

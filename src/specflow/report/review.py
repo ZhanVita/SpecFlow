@@ -27,7 +27,7 @@ from specflow.models import (
     SourceDocument,
     Verdict,
 )
-from specflow.report.render import FORMAT_NAMES, ISSUE_NAMES, KIND_NAMES, _when, cell
+from specflow.report.render import FORMAT_NAMES, ISSUE_NAMES, KIND_NAMES, _when, cell, esc
 
 HEADINGS = (
     "Паспорт прогона",
@@ -177,6 +177,8 @@ def _passport(p: RunPassport) -> list[str]:
         rows.insert(6, ("Резервные модели", ", ".join(p.fallback_models)))
     if p.unavailable_models:
         rows.insert(7, ("Недоступные модели", ", ".join(p.unavailable_models)))
+    if p.limit_notes:
+        rows.append(("Лимиты расширены под объём", "; ".join(p.limit_notes)))
     if p.degraded_stages:
         rows.append(("Этапы с деградацией", "; ".join(p.degraded_stages)))
     out = ["| Поле | Значение |", "| :--- | :--- |"]
@@ -219,11 +221,11 @@ def _finding_lines(f: Finding, by_id: dict[str, Block]) -> list[str]:
     lines = [
         f"- **{f.id} · {SEVERITY_RU[f.severity]} · {criteria().name(f.criterion_id)}** ({DEFECT_RU[f.defect_type]}).{status}",
         f"  - Цитата: «{cell(clip(ev.text, 400))}» — {place(by_id[ev.block_id])}.",
-        f"  - Что не так: {f.explanation}",
-        f"  - Последствие: {f.consequence}",
+        f"  - Что не так: {esc(f.explanation)}",
+        f"  - Последствие: {esc(f.consequence)}",
     ]
     if f.suggested_rewrite:
-        lines.append(f"  - Как исправить: {f.suggested_rewrite}")
+        lines.append(f"  - Как исправить: {esc(f.suggested_rewrite)}")
     return lines
 
 
@@ -231,12 +233,15 @@ def _per_requirement(doc: SourceDocument, sl: SliceResult, rv: ReviewResult) -> 
     by_id = {b.id: b for b in doc.blocks}
     findings = {f.id: f for f in rv.findings}
     reviews = {r.requirement_id: r for r in rv.reviews}
+    rejected: dict[str, list] = {}
+    for r in rv.rejected:
+        rejected.setdefault(r.requirement_id, []).append(r)
     out = [
         "Каждое требование проверено по критериям ISO/IEC/IEEE 29148:2018 §5.2.5, которые можно оценить по тексту: "
         + ", ".join(c.name for c in criteria().assessable) + ". "
         "Критерии " + ", ".join(f"«{c.name}»" for c in criteria().needs_context)
         + " по одному документу не оцениваются: для них нужны цели бизнеса, ограничения проекта и шаблон организации; "
-        "конкретные недостающие факты вынесены в вопросы.",
+        "конкретные недостающие факты указаны у требований в строке «Не удалось оценить».",
         "",
         "Серьёзность определяет код по фактам о последствиях дефекта, а не модель. Каждая цитата сверена с текстом "
         "документа дословно.",
@@ -248,7 +253,7 @@ def _per_requirement(doc: SourceDocument, sl: SliceResult, rv: ReviewResult) -> 
         if req.source_id:
             head += f" · {req.source_id}"
         head += f" · {KIND_RU[req.kind]}"
-        out += [head, "", f"«{clip(req.spans[0].text, 600)}» — {place(by_id[req.spans[0].block_id])}.", ""]
+        out += [esc(head), "", f"«{esc(clip(req.spans[0].text, 600))}» — {esc(place(by_id[req.spans[0].block_id]))}.", ""]
         if review is None or not review.checked:
             out += ["**Не проверено**: модель не вернула результат по этому требованию.", ""]
             continue
@@ -262,14 +267,18 @@ def _per_requirement(doc: SourceDocument, sl: SliceResult, rv: ReviewResult) -> 
             out.append("")
         else:
             out += ["Нарушений не найдено по оцениваемым критериям.", ""]
+        dropped = rejected.get(req.id, [])
+        if dropped:
+            out += [f"Отклонено находок без подтверждения в тексте: {len(dropped)} — "
+                    + "; ".join(f"{criteria().name(r.criterion_id)}: «{esc(clip(r.quote, 120))}» ({r.reason})" for r in dropped), ""]
         judged_not = [r for r in review.criterion_results if r.status == CriterionStatus.not_assessable and r.missing_fact]
         if judged_not:
             out += ["Не удалось оценить: " + "; ".join(
-                f"{criteria().name(r.criterion_id)} — {r.missing_fact}" for r in judged_not), ""]
+                f"{criteria().name(r.criterion_id)} — {esc(r.missing_fact)}" for r in judged_not), ""]
         if review.test_sketch:
-            out += [f"Как проверить: {review.test_sketch}", ""]
+            out += [f"Как проверить: {esc(review.test_sketch)}", ""]
         elif review.no_test_reason:
-            out += [f"Тест написать нельзя: {review.no_test_reason}", ""]
+            out += [f"Тест написать нельзя: {esc(review.no_test_reason)}", ""]
     return out
 
 
@@ -308,7 +317,7 @@ def _summary(doc: SourceDocument, sl: SliceResult | None, rv: ReviewResult | Non
             for f in critical:
                 pending = " — ещё не проверен поиском контрпримера" if _pending(f) else ""
                 out.append(
-                    f"- {f.id} ({', '.join(f.requirement_ids)}, {criteria().name(f.criterion_id)}): {f.explanation}{pending}"
+                    f"- {f.id} ({', '.join(f.requirement_ids)}, {criteria().name(f.criterion_id)}): {esc(f.explanation)}{pending}"
                 )
             out.append("")
         else:
@@ -336,9 +345,9 @@ def render_review(doc: SourceDocument, passport: RunPassport, verdict: Verdict, 
     out += [f"## 5. {HEADINGS[4]}", ""]
     out += _summary(doc, sl, rv)
     out += [f"## 6. {HEADINGS[5]}", "", f"**{verdict.decision.value}.**", ""]
-    out += [f"- {r}" for r in verdict.reasons]
+    out += [f"- {esc(r)}" for r in verdict.reasons]
     out.append("")
     if verdict.fix_first:
-        out += ["**Что исправить в первую очередь.**", ""] + [f"{i}. {x}" for i, x in enumerate(verdict.fix_first, 1)]
+        out += ["**Что исправить в первую очередь.**", ""] + [f"{i}. {esc(x)}" for i, x in enumerate(verdict.fix_first, 1)]
         out.append("")
     return "\n".join(out)

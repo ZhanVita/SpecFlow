@@ -24,6 +24,7 @@ from specflow.llm.select import BackendChoice, build, choose, fallback_chain
 from specflow.llm.structured import FatalModelError
 from specflow.models import (
     Diagnostic,
+    DispositionStatus,
     ReviewResult,
     RunPassport,
     SliceResult,
@@ -98,7 +99,7 @@ def _context(doc: SourceDocument, settings: Settings, started: datetime, backend
 
 
 def _passport(doc: SourceDocument, ctx: RunContext, started: datetime, exit_code: int,
-              degraded: list[str], rejected_findings: int = 0) -> RunPassport:
+              degraded: list[str], rejected_findings: int = 0, limits: list[str] | None = None) -> RunPassport:
     totals = ctx.journal.totals
     return RunPassport(
         run_id=ctx.run_id,
@@ -120,6 +121,7 @@ def _passport(doc: SourceDocument, ctx: RunContext, started: datetime, exit_code
         output_tokens=totals.output_tokens,
         rejected_findings=rejected_findings,
         degraded_stages=degraded,
+        limit_notes=list(limits or []),
         exit_code=exit_code,
     )
 
@@ -145,6 +147,8 @@ async def _review(doc: SourceDocument, ctx: RunContext) -> RunState:
         unchecked_requirements=unchecked(state.review.reviews),
         set_review_done=False,
         unreadable_pages=doc.unreadable_pages,
+        undecided_blocks=[d.block_id for d in state.slice.dispositions
+                          if d.status == DispositionStatus.uncertain and not d.reflagged],
         degraded_stages=state.degraded,
     )
     state.verdict = decide(state.review.findings, coverage)
@@ -189,7 +193,7 @@ def run(input_path: Path, output_path: Path, settings: Settings, backend: Backen
     assert state.verdict is not None
     exit_code = EXIT_INCOMPLETE if state.verdict.decision == VerdictDecision.insufficient else EXIT_OK
     rejected = state.review.rejected_findings if state.review else 0
-    passport = _passport(result, ctx, started, exit_code, state.degraded + ctx.scheduler.budget_notes, rejected)
+    passport = _passport(result, ctx, started, exit_code, state.degraded, rejected, ctx.scheduler.budget_notes)
     write_atomic(output_path, render_review(result, passport, state.verdict, state.slice, state.review))
     report_json = {
         "passport": passport.model_dump(mode="json"),

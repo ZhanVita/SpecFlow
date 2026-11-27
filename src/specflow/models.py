@@ -157,6 +157,7 @@ class RunPassport(Strict):
     output_tokens: int = 0
     rejected_findings: int = 0
     degraded_stages: list[str] = Field(default_factory=list)
+    limit_notes: list[str] = Field(default_factory=list)  # budget or time limit grown to fit the plan
     exit_code: int
 
 
@@ -348,9 +349,17 @@ class RequirementReview(Strict):
     question_candidates: list[QuestionCandidate] = Field(default_factory=list)
 
 
+class RejectedFinding(Strict):
+    requirement_id: str
+    criterion_id: str
+    quote: str
+    reason: str
+
+
 class ReviewResult(Strict):
     reviews: list[RequirementReview]
     findings: list[Finding]
+    rejected: list[RejectedFinding] = Field(default_factory=list)
     rejected_findings: int = 0
     batches: int = 0
     degraded: list[str] = Field(default_factory=list)

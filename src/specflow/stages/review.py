@@ -42,6 +42,7 @@ from specflow.models import (
     Impact,
     QuestionCandidate,
     QuestionOption,
+    RejectedFinding,
     Requirement,
     RequirementReview,
     ReviewResult,
@@ -158,9 +159,14 @@ def context_blocks(doc: SourceDocument, batch: list[Requirement]) -> list[Block]
     total = sum(len(b.text) for b in doc.blocks)
     if total <= FULL_CONTEXT_CHARS:
         return doc.blocks
-    tops = {r.section_path[0] for r in batch if r.section_path}
-    picked = [b for b in doc.blocks if b.kind == BlockKind.heading or (b.section_path[:1] and b.section_path[0] in tops)]
-    return picked
+    for depth in (1, 2, 3, 4):
+        keys = {tuple(r.section_path[:depth]) for r in batch}
+        picked = [b for b in doc.blocks
+                  if b.kind == BlockKind.heading or tuple(b.section_path[:depth]) in keys]
+        if sum(len(b.text) for b in picked) <= FULL_CONTEXT_CHARS:
+            return picked
+    ids = {s.block_id for r in batch for s in r.spans}
+    return [b for b in doc.blocks if b.kind == BlockKind.heading or b.id in ids]
 
 
 def render_checklist() -> str:
@@ -214,9 +220,23 @@ class Ground:
     reason: str | None = None
 
 
+DECORATION = re.compile(r"^\s*(?:\|\s*|-\s+)|\s*\|\s*$")
+
+
 def ground(doc: SourceDocument, req: Requirement, quote: str) -> Ground:
-    """Locate a finding's quote: inside the requirement first, then its block,
-    then anywhere it is unique. Exact on normalised text only."""
+    """Locate a finding's quote; a quote framed with our own rendering marks
+    (the "- " of a list item, the pipes around a table row) is tried without
+    them. The rest must still match exactly."""
+    first = _ground(doc, req, quote)
+    bare = DECORATION.sub("", DECORATION.sub("", quote))
+    if first.span is not None or bare == quote or not bare.strip():
+        return first
+    return _ground(doc, req, bare)
+
+
+def _ground(doc: SourceDocument, req: Requirement, quote: str) -> Ground:
+    """Inside the requirement first, then its block, then anywhere it is
+    unique. Exact on normalised text only."""
     by_id = {b.id: b for b in doc.blocks}
     for own in req.spans:
         block = by_id[own.block_id]
@@ -246,7 +266,18 @@ def ground(doc: SourceDocument, req: Requirement, quote: str) -> Ground:
     return Ground(None, cross_place=False, reason="цитаты нет в документе")
 
 
-def verify_reasons(req: Requirement, f: ModelFinding, g: Ground, sev: Severity) -> list[str]:
+def cited_sentence(doc: SourceDocument, span: Span) -> str:
+    """The sentence (or table cell) around a quote: the clause D7 means."""
+    block = next(b for b in doc.blocks if b.id == span.block_id)
+    text = block.text
+    stops = ".!?;\n|"
+    start = max((text.rfind(ch, 0, span.start) for ch in stops), default=-1) + 1
+    ends = [i for i in (text.find(ch, span.end) for ch in stops) if i >= 0]
+    end = min(ends) if ends else len(text)
+    return text[start:end]
+
+
+def verify_reasons(doc: SourceDocument, req: Requirement, f: ModelFinding, g: Ground, sev: Severity) -> list[str]:
     reasons = []
     if g.cross_place:
         reasons.append("ссылается на другое место документа")
@@ -256,8 +287,7 @@ def verify_reasons(req: Requirement, f: ModelFinding, g: Ground, sev: Severity) 
         reasons.append("утверждает противоречие")
     if sev == Severity.critical:
         reasons.append("критичный")
-    clause = " ".join(s.text for s in req.spans)
-    if markers().condition.search(clause):
+    if markers().condition.search(cited_sentence(doc, g.span)):
         reasons.append("в формулировке есть условие или исключение")
     return reasons
 
@@ -276,7 +306,7 @@ class Draft:
 class GatedBatch:
     reviews: dict[str, RequirementReview] = field(default_factory=dict)
     drafts: list[Draft] = field(default_factory=list)
-    rejected: int = 0
+    rejected: list[RejectedFinding] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
 
 
@@ -298,7 +328,8 @@ def gate(doc: SourceDocument, batch: list[Requirement], answers: list[ReviewAnsw
         for f in review.findings:
             g = ground(doc, req, f.quote)
             if g.span is None:
-                out.rejected += 1
+                out.rejected.append(RejectedFinding(requirement_id=req.id, criterion_id=f.criterion.value,
+                                                    quote=f.quote, reason=g.reason or "цитаты нет в документе"))
                 continue
             impact = Impact(
                 blocks_test_design=f.blocks_test_design,
@@ -309,7 +340,7 @@ def gate(doc: SourceDocument, batch: list[Requirement], answers: list[ReviewAnsw
                 cosmetic_only=f.cosmetic_only,
             )
             sev = severity(impact)
-            out.drafts.append(Draft(req, f, g.span, g.cross_place, sev, verify_reasons(req, f, g, sev)))
+            out.drafts.append(Draft(req, f, g.span, g.cross_place, sev, verify_reasons(doc, req, f, g, sev)))
             grounded[f.criterion.value] = grounded.get(f.criterion.value, 0) + 1
 
         not_judged = {c.criterion.value: c.missing_fact for c in review.cannot_judge}
@@ -440,7 +471,7 @@ async def run_review(doc: SourceDocument, requirements: list[Requirement], sched
         raise fatal
     reviews: dict[str, RequirementReview] = {}
     drafts: list[Draft] = []
-    rejected = 0
+    rejected: list[RejectedFinding] = []
     degraded: list[str] = []
     for n, (batch, item) in enumerate(zip(batches, settled), 1):
         if isinstance(item, BaseException):
@@ -462,5 +493,6 @@ async def run_review(doc: SourceDocument, requirements: list[Requirement], sched
             result.finding_ids = [
                 f.id for f in findings if f.requirement_ids[0] == review.requirement_id and f.criterion_id == result.criterion_id
             ]
-    return ReviewResult(reviews=ordered, findings=findings, rejected_findings=rejected, batches=len(batches),
+    return ReviewResult(reviews=ordered, findings=findings, rejected=rejected, rejected_findings=len(rejected),
+                        batches=len(batches),
                         degraded=degraded)

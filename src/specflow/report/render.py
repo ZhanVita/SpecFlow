@@ -40,8 +40,13 @@ class PassportFacts:
     exit_code: int
 
 
+def esc(text: object) -> str:
+    """Document and model text in Markdown that also carries HTML: no tag may form."""
+    return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def cell(text: object) -> str:
-    s = str(text).replace("\\", "\\\\").replace("|", "\\|")
+    s = esc(text).replace("\\", "\\\\").replace("|", "\\|")
     return " ".join(s.split()) or "—"
 
 

@@ -22,6 +22,7 @@ class Coverage:
     set_review_done: bool = False
     unchecked_set_scopes: list[str] = field(default_factory=list)
     unreadable_pages: list[int] = field(default_factory=list)
+    undecided_blocks: list[str] = field(default_factory=list)  # slice gave no decision (failed window)
     degraded_stages: list[str] = field(default_factory=list)
     high_priority_open_questions: int = 0
 
@@ -46,6 +47,9 @@ def decide(findings: list[Finding], coverage: Coverage) -> Verdict:
         gaps.append("Набор требований целиком не проверен: проверка набора в этой версии агента ещё не подключена.")
     if coverage.unchecked_set_scopes:
         gaps.append(f"Не проверены области набора: {', '.join(coverage.unchecked_set_scopes)}.")
+    if coverage.undecided_blocks:
+        shown = ", ".join(coverage.undecided_blocks[:8]) + ("…" if len(coverage.undecided_blocks) > 8 else "")
+        gaps.append(f"Нарезка не дала решения по блокам: {len(coverage.undecided_blocks)} ({shown}).")
     if coverage.unreadable_pages:
         gaps.append(f"Нечитаемые страницы: {', '.join(map(str, coverage.unreadable_pages))}.")
     unverified = [f for f in open_findings if is_unverified_critical(f)]
