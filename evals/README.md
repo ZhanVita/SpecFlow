@@ -19,7 +19,7 @@ A fresh run costs about 6 minutes and 85k tokens on the foreign document, and 7 
 - **Stability** compares finding keys (block, and block plus criterion) across runs; report ids change between runs and are not used.
 - **Limitation.** Overlap plus criterion is an upper bound: a finding about something else that quotes the same sentence counts as a hit, and a whole-block quote can touch a clean statement. Every automatic hit below was therefore read by hand; the hand-checked figures are the ones to quote.
 
-## Recorded on 2026-11-27
+## Recorded on 2026-11-27 (three runs, before the severity change)
 
 Measured at commit `6ac591e` with `gpt-6.1-terra`, cache off. Fixes made afterwards change only questions and rendering, not findings.
 
@@ -47,7 +47,7 @@ Measured at commit `6ac591e` with `gpt-6.1-terra`, cache off. Fixes made afterwa
 - *Rooms, question coverage.* The "who confirms" question was really asked only in run 2.
 - *Rooms, cancellation window.* Automatic and hand check agree that it was found in all three runs, but the agent frames it as an unclear gap between the 24-hour and 2-hour rules, not as a conflict. That is a fair reading of the same defect.
 
-Per-run tables, false flags with their text, and findings outside the golden file are in `results/*.md` and `results/*.json`.
+Per-run tables, false flags with their text, and findings outside the golden file are in `results/three-runs/` (three-run records) and `results/*.md` (latest runs).
 
 ## What the numbers say
 
@@ -82,6 +82,28 @@ Per-run tables, false flags with their text, and findings outside the golden fil
 - **Questions no longer come from trace findings.** They produced "how should traceability be recorded" questions addressed to nobody (D11).
 - **Duplicates.** The fix-first list names each place once, and the summary counts distinct places next to the number of critical findings.
 - **Not run:** the one-call baseline and the three-lens comparison (D6). They need extra paid runs and would settle nothing these numbers leave open.
+
+## Severity recalibrated (D17), fresh runs on 2026-11-27
+
+Measured at commit `66234ab`, cache off, one run per document. The three-run records above were moved to `results/three-runs/`; their severities there are recomputed with the new rule from the stored findings (`--rescore --resettle`, no model call).
+
+| | sample, Markdown | sample, PDF | rooms |
+| :--- | :--- | :--- | :--- |
+| Defect recall, automatic / hand-checked | 0.9 / **0.8** | 0.8 / **0.8** | 0.89 / **0.89** |
+| Missed (hand-checked) | unit conversion, testing placeholder | unit conversion, testing placeholder | reporting placeholder |
+| Open findings: critical / major / minor | 15 / 34 / 4 | 16 / 28 / 4 | 14 / 32 / 3 |
+| Critical before the change (same documents, three-run records) | 23–24 | 21 | 25–28 |
+| Severity vs golden v3 (same / higher / lower) | 8 / 0 / 1 | 8 / 0 / 0 | 5 / 0 / 3 |
+| False flags | 1 | 2 | 3 |
+| Question priority (high / medium) | 13 / 14 | 17 / 13 | 16 / 19 |
+| Calls; seconds; tokens in / out | 13; 443; 86k / 59k | 13; 398; 87k / 55k | 9; 305; 41k / 41k |
+| Verdict | blocked | blocked | blocked |
+
+- The Markdown run's automatic "unit-conversion" hit is again a finding about whether the stored month includes the year, which quotes the same sentence; by hand it is a miss.
+- On the sample, the critical list is now 15 findings in 4 places. Thirteen are confirmed contradictions in 3 places: the month rule against its example, the monthly push limit against the push after a threshold change, and the status-200 example with an error body. The other two are the missing read contract, as incomplete. Ambiguities that only touch money, such as which amount the push carries or when a refund counts, are now major.
+- Severity agreement is measured against golden v3, whose labels apply the same README classes. It is therefore partly circular: it shows the agent applies the rule consistently, not that the rule is right. The earlier "higher than golden in 4–6 of 9" was measured against labels that predate this reading and is superseded.
+- Rooms: the agent rates 3 of the 8 golden-critical defects major. These are incomplete formulations where the model did not claim that no test could be written (`blocks_test_design` false). That is the direction D17 says would reverse it, if it holds on more documents.
+- Question priority is still mostly high and medium: priority follows linked findings, which on these defect-dense documents are rarely minor.
 
 ## Golden file changes
 
