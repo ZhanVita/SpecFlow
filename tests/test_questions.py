@@ -246,4 +246,27 @@ def test_run_high_priority_question_keeps_a_clean_set_from_ready(tmp_path, monke
 def test_run_without_any_source_asks_nothing(tmp_path):
     outcome, text, backend = run_with(tmp_path, [ok(full_trace())])
     assert not any(r.stage == "questions" for r, _ in backend.requests)
-    assert "Вопросов нет." in text and "**Можно начинать разработку и тестирование.**" in text
+    assert "Вопросов нет: проверка не нашла" in text and "**Можно начинать разработку и тестирование.**" in text
+
+
+def test_run_failed_questions_call_keeps_report_exit_code_and_verdict(tmp_path, monkeypatch):
+    import test_setreview
+    from specflow.engine.sequential import EXIT_OK
+
+    monkeypatch.setattr(test_setreview, "clean_review", review_with_question)
+    outcome, text, _ = run_with(tmp_path, [ok(full_trace())], questions=[ok("x"), ok("y")])
+    assert outcome.exit_code == EXIT_OK and "**Можно начинать разработку и тестирование.**" in text
+    assert "без объединения, поэтому возможны близкие повторы" in text and "### Бизнес-аналитик" not in text
+    data = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
+    assert data["questions"]["merge_call"] is False and len(data["questions"]["questions"]) == 1
+    assert any(s.startswith("вопросы: объединение не выполнено") for s in data["passport"]["degraded_stages"])
+
+
+def test_question_call_can_be_switched_off_in_settings(tmp_path):
+    from specflow.config import load_settings
+
+    env = tmp_path / ".env"
+    env.write_text("SPECFLOW_QUESTION_CALL=0", encoding="utf-8")
+    assert load_settings(env).question_call is False
+    env.write_text("", encoding="utf-8")
+    assert load_settings(env).question_call is True
