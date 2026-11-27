@@ -79,7 +79,7 @@ def decide(findings: list[Finding], coverage: Coverage) -> Verdict:
     if critical:
         return Verdict(
             decision=VerdictDecision.blocked,
-            reasons=[f"Подтверждённых критичных дефектов: {len(critical)} в {places(critical)} местах документа."] + notes,
+            reasons=[f"Подтверждённых критичных дефектов: {len(critical)} {in_places(places(critical))} документа."] + notes,
             fix_first=fix,
         )
     majors = [f for f in open_findings if f.severity == Severity.major]
@@ -114,6 +114,11 @@ def places(findings: list[Finding]) -> int:
         merged = [f] + [o for g in hit for o in g]
         groups = [g for g in groups if g not in hit] + [merged]
     return len(groups)
+
+
+def in_places(n: int) -> str:
+    """«в 1 месте», «в 21 месте», «в 14 местах»."""
+    return f"в {n} месте" if n % 10 == 1 and n % 100 != 11 else f"в {n} местах"
 
 
 def fix_first(findings: list[Finding], limit: int = 5) -> list[str]:

@@ -294,3 +294,10 @@ def test_fix_first_lists_each_place_once_and_counts_places():
     assert places([a, b, c]) == 2
     listed = fix_first([a, b, c])
     assert len(listed) == 2 and listed[0].startswith("R-002") and "F-002" not in " ".join(listed)
+
+
+def test_places_phrase_agrees_with_the_number():
+    from specflow.stages.verdict import in_places
+
+    assert [in_places(n) for n in (1, 2, 11, 14, 21)] == ["в 1 месте", "в 2 местах", "в 11 местах", "в 14 местах",
+                                                         "в 21 месте"]

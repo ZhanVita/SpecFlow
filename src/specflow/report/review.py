@@ -35,7 +35,7 @@ from specflow.models import (
     VerifyOutcome,
     VerifyResult,
 )
-from specflow.stages.verdict import OPEN, places, same_place
+from specflow.stages.verdict import OPEN, in_places, places, same_place
 
 
 def _by_place(findings: list[Finding]) -> list[Finding]:
@@ -273,8 +273,10 @@ def _verification_lines(f: Finding, by_id: dict[str, Block]) -> list[str]:
     lines = [line.rstrip(".") + "."]
     if v.passage is not None and v.outcome in (VerifyOutcome.refuted, VerifyOutcome.inconclusive):
         lines.append(f"  - Контрпример: «{cell(clip(v.passage.text, 400))}» — {place(by_id[v.passage.block_id])}.")
-    if v.outcome == VerifyOutcome.inconclusive:
+    if v.outcome == VerifyOutcome.inconclusive and f.origin != FindingOrigin.set_trace:
         lines.append("  - Нужен ответ владельца требований; до ответа находка остаётся открытой.")
+    elif v.outcome == VerifyOutcome.inconclusive:
+        lines.append("  - Находка о структуре документа: вопрос по ней не задаётся, она остаётся открытой.")
     return lines
 
 
@@ -540,7 +542,7 @@ def _summary(doc: SourceDocument, sl: SliceResult | None, rv: ReviewResult | Non
                           key=lambda f: (f.status != FindingStatus.confirmed, f.scope != "set", f.id))
         if critical:
             out += [f"**Критичные дефекты** (непроверяемые, противоречивые, неполные формулировки): {len(critical)} "
-                    f"находок в {places(critical)} местах документа; находки об одном месте стоят рядом.", ""]
+                    f"находок {in_places(places(critical))} документа; находки об одном месте стоят рядом.", ""]
             critical = _by_place(critical)
             for f in critical:
                 where = _req_refs(f) if f.requirement_ids else "набор"
